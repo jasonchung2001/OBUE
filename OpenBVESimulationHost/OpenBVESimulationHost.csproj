@@ -52,6 +52,7 @@
     <Compile Include="Communication\ExternalIpcClient.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Protocol\CarWorldState.cs" />
+    <Compile Include="Protocol\TextureData.cs" />
     <Compile Include="Protocol\UnrealResponse.cs" />
     <Compile Include="Protocol\SimulationCommand.cs" />
     <Compile Include="Protocol\SimulationState.cs" />

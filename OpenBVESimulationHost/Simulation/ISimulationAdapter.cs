@@ -8,5 +8,6 @@ namespace OpenBVESimulationHost.Simulation
         void Apply(SimulationCommand command);
         SimulationState ReadState(long sequence);
         StaticObjectSnapshot ReadStaticObjectSnapshot();
+        TextureData ReadTexture(string textureId);
     }
 }

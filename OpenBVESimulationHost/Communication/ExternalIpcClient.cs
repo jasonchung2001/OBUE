@@ -22,6 +22,8 @@ namespace OpenBVEMigration.Communication
 
         [DataMember(Name = "pressed")]
         public bool Pressed { get; set; }
+        [DataMember(Name = "textureId")]
+        public string TextureId { get; set; }
     }
 
     [DataContract]
@@ -106,6 +108,30 @@ namespace OpenBVEMigration.Communication
 
         [DataMember(Name = "staticObjects")]
         public StaticObjectSnapshot StaticObjects { get; set; }
+
+        [DataMember(Name = "textureId")]
+        public string TextureId { get; set; }
+
+        [DataMember(Name = "width")]
+        public int Width { get; set; }
+
+        [DataMember(Name = "height")]
+        public int Height { get; set; }
+
+        [DataMember(Name = "pixelFormat")]
+        public string PixelFormat { get; set; }
+
+        [DataMember(Name = "pixels")]
+        public string Pixels { get; set; }
+
+        [DataMember(Name = "currentFrame")]
+        public int CurrentFrame { get; set; }
+
+        [DataMember(Name = "totalFrames")]
+        public int TotalFrames { get; set; }
+
+        [DataMember(Name = "frameInterval")]
+        public double FrameInterval { get; set; }
     }
 
     [DataContract]
@@ -328,10 +354,88 @@ namespace OpenBVEMigration.Communication
                     "Static object snapshot status: " +
                     (response.StaticObjects.Status ?? "unknown"));
             }
+            StaticObjectSnapshot snapshot = response.StaticObjects;
 
+            Console.WriteLine(
+                "[MATERIAL DEBUG] Mesh definitions: " +
+                (snapshot.MeshDefinitions == null
+                    ? "NULL"
+                    : snapshot.MeshDefinitions.Count.ToString()));
+
+            if (snapshot.MeshDefinitions != null)
+            {
+                for (int i = 0;
+                     i < Math.Min(5, snapshot.MeshDefinitions.Count);
+                     i++)
+                {
+                    StaticMeshDefinition mesh = snapshot.MeshDefinitions[i];
+
+                    Console.WriteLine(
+                        "[MATERIAL DEBUG] Mesh " + mesh.MeshId +
+                        " | Materials: " +
+                        (mesh.Materials == null
+                            ? "NULL"
+                            : mesh.Materials.Count.ToString()));
+
+                    if (mesh.Materials == null)
+                        continue;
+
+                    for (int j = 0;
+                         j < Math.Min(5, mesh.Materials.Count);
+                         j++)
+                    {
+                        StaticMeshMaterial material = mesh.Materials[j];
+
+                        Console.WriteLine(
+                            "[MATERIAL DEBUG] Mesh " + mesh.MeshId +
+                            " Material " + j +
+                            " | HasDay: " + material.HasDaytimeTexture +
+                            " | Day: " + (material.DaytimeTextureId ?? "NULL") +
+                            " | HasNight: " + material.HasNighttimeTexture +
+                            " | Night: " + (material.NighttimeTextureId ?? "NULL") +
+                            " | HasLightMap: " + material.HasLightMapTexture +
+                            " | LightMap: " + (material.LightMapTextureId ?? "NULL"));
+                    }
+                }
+            }
+
+            return snapshot;
             return response.StaticObjects;
         }
 
+        public TextureData GetTexture(string textureId)
+        {
+            if (string.IsNullOrWhiteSpace(textureId))
+            {
+                throw new ArgumentException(
+                    "Texture ID cannot be empty.",
+                    nameof(textureId));
+            }
+
+            IpcResponse response = SendRequest(new IpcRequest
+            {
+                Type = "getTexture",
+                TextureId = textureId
+            });
+
+            if (response.Status != "ok")
+            {
+                throw new InvalidOperationException(
+                    response.Message ?? "Texture unavailable.");
+            }
+
+            return new TextureData
+            {
+                TextureId = response.TextureId,
+                Width = response.Width,
+                Height = response.Height,
+                PixelFormat = response.PixelFormat,
+                Pixels = response.Pixels,
+                CurrentFrame = response.CurrentFrame,
+                TotalFrames = response.TotalFrames,
+                FrameInterval = response.FrameInterval
+            };
+        }
         public IpcResponse SendControl(
             string command,
             bool pressed)
@@ -362,10 +466,37 @@ namespace OpenBVEMigration.Communication
 
                 string json = Serialize(request);
 
+                Console.WriteLine(
+                    "[IPC DEBUG] Sending request: " + json);
+
                 writer.WriteLine(json);
 
-                string responseJson = reader.ReadLine();
+                Console.WriteLine(
+                    "[IPC DEBUG] Request sent. Waiting for OpenBVE response...");
 
+                string responseJson = reader.ReadLine();
+                Console.WriteLine(
+    "[IPC DEBUG] Response length: " +
+    (responseJson == null ? -1 : responseJson.Length));
+                Console.WriteLine(
+                    "[IPC DEBUG] ReadLine returned: " +
+                    (responseJson == null ? "NULL" : "RESPONSE RECEIVED"));
+                Console.WriteLine(
+    "[IPC DEBUG] Response preview: " +
+    responseJson.Substring(
+        0, Math.Min(1000, responseJson.Length)));
+
+                Console.WriteLine(
+                    "[IPC DEBUG] About to deserialize response.");
+
+                IpcResponse testResponse = Deserialize<IpcResponse>(responseJson);
+
+                Console.WriteLine("[IPC DEBUG] Deserialization completed.");
+                Console.WriteLine("[IPC DEBUG] Type: " + testResponse.Type);
+                Console.WriteLine("[IPC DEBUG] Status: " + testResponse.Status);
+                Console.WriteLine(
+                    "[IPC DEBUG] StaticObjects: " +
+                    (testResponse.StaticObjects == null ? "NULL" : "NOT NULL"));
                 if (responseJson == null)
                 {
                     DisconnectInternal();
@@ -378,7 +509,35 @@ namespace OpenBVEMigration.Communication
                 Console.WriteLine("[IPC RAW RESPONSE]");
                 Console.WriteLine(responseJson);
 
-                return Deserialize<IpcResponse>(responseJson);
+                try
+                {
+                    IpcResponse response =
+                        Deserialize<IpcResponse>(responseJson);
+
+                    Console.WriteLine(
+                        "[IPC DEBUG] Deserialization successful.");
+
+                    Console.WriteLine(
+                        "[IPC DEBUG] Type: " + response.Type);
+
+                    Console.WriteLine(
+                        "[IPC DEBUG] Status: " + response.Status);
+
+                    Console.WriteLine(
+                        "[IPC DEBUG] StaticObjects: " +
+                        (response.StaticObjects == null
+                            ? "NULL"
+                            : "NOT NULL"));
+
+                    return response;
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine(
+                        "[IPC DEBUG] Deserialization failed: " + ex);
+
+                    throw;
+                }
             }
         }
 

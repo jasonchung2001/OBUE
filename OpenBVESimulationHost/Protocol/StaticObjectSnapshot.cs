@@ -40,13 +40,34 @@ namespace OpenBVESimulationHost.Protocol
     [DataContract]
     public sealed class StaticMeshMaterial
     {
-        [DataMember(Name = "color")] public int[] Color { get; set; }
-        [DataMember(Name = "flags")] public int Flags { get; set; }
-        [DataMember(Name = "blendMode")] public int BlendMode { get; set; }
-        [DataMember(Name = "hasDaytimeTexture")] public bool HasDaytimeTexture { get; set; }
-        [DataMember(Name = "hasNighttimeTexture")] public bool HasNighttimeTexture { get; set; }
-        [DataMember(Name = "hasLightMapTexture")] public bool HasLightMapTexture { get; set; }
+        [DataMember(Name = "color")]
+        public int[] Color { get; set; }
+
+        [DataMember(Name = "flags")]
+        public int Flags { get; set; }
+
+        [DataMember(Name = "blendMode")]
+        public int BlendMode { get; set; }
+
+        [DataMember(Name = "hasDaytimeTexture")]
+        public bool HasDaytimeTexture { get; set; }
+
+        [DataMember(Name = "hasNighttimeTexture")]
+        public bool HasNighttimeTexture { get; set; }
+
+        [DataMember(Name = "hasLightMapTexture")]
+        public bool HasLightMapTexture { get; set; }
+
+        [DataMember(Name = "daytimeTextureId")]
+        public string DaytimeTextureId { get; set; }
+
+        [DataMember(Name = "nighttimeTextureId")]
+        public string NighttimeTextureId { get; set; }
+
+        [DataMember(Name = "lightMapTextureId")]
+        public string LightMapTextureId { get; set; }
     }
+
 
     [DataContract]
     public sealed class StaticObjectInstance

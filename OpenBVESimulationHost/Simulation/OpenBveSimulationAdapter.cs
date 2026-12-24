@@ -76,10 +76,32 @@ namespace OpenBVESimulationHost.Simulation
 
         public StaticObjectSnapshot ReadStaticObjectSnapshot()
         {
+            Console.WriteLine("[SNAPSHOT DEBUG] ReadStaticObjectSnapshot called.");
+
             lock (sync)
             {
                 EnsureConnected();
-                return client.GetStaticObjectSnapshot();
+
+                Console.WriteLine("[SNAPSHOT DEBUG] Connected to OpenBVE.");
+
+                StaticObjectSnapshot snapshot =
+                    client.GetStaticObjectSnapshot();
+
+                Console.WriteLine(
+                    "[SNAPSHOT DEBUG] Snapshot received. " +
+                    "Status: " +
+                    (snapshot == null ? "NULL" : snapshot.Status));
+
+                return snapshot;
+            }
+        }
+
+        public TextureData ReadTexture(string textureId)
+        {
+            lock (sync)
+            {
+                EnsureConnected();
+                return client.GetTexture(textureId);
             }
         }
 

@@ -180,6 +180,19 @@ namespace OpenBVESimulationHost.Transport
                 };
             }
 
+            if (request.Type == "getTexture")
+            {
+                TextureData texture =
+                    simulation.ReadTexture(request.TextureId);
+
+                return new UnrealResponse
+                {
+                    Type = "texture",
+                    Status = texture == null ? "unavailable" : "ok",
+                    Texture = texture
+                };
+            }
+
             if (request.Type == "setHandles")
             {
                 simulation.Apply(

@@ -17,5 +17,8 @@ namespace OpenBVESimulationHost.Protocol
 
         [DataMember(Name = "reverser")]
         public int Reverser { get; set; }
+
+        [DataMember(Name = "textureId")]
+        public string TextureId { get; set; }
     }
 }
