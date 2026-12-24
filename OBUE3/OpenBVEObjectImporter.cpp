@@ -607,6 +607,53 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                     TSharedPtr<FJsonObject> MaterialObject =
                         (*Materials)[MaterialIndex]->AsObject();
 
+                    TArray<double> EmissiveValues;
+
+                    const bool bHasEmissiveColor =
+                        ReadNumberArray(
+                            MaterialObject,
+                            TEXT("emissiveColor"),
+                            EmissiveValues);
+
+                    if (bHasEmissiveColor && EmissiveValues.Num() >= 4)
+                    {
+                        UE_LOG(
+                            LogTemp,
+                            Display,
+                            TEXT("[OpenBVE Emissive] Mesh %d | Material %d | RGBA: %d, %d, %d, %d"),
+                            static_cast<int32>(MeshIdNumber),
+                            MaterialIndex,
+                            static_cast<int32>(EmissiveValues[0]),
+                            static_cast<int32>(EmissiveValues[1]),
+                            static_cast<int32>(EmissiveValues[2]),
+                            static_cast<int32>(EmissiveValues[3])
+                        );
+                    }
+                    double FlagsValue = 0.0;
+                    double BlendModeValue = 0.0;
+
+                    MaterialObject->TryGetNumberField(
+                        TEXT("flags"),
+                        FlagsValue);
+
+                    MaterialObject->TryGetNumberField(
+                        TEXT("blendMode"),
+                        BlendModeValue);
+
+                    UE_LOG(
+                        LogTemp,
+                        Display,
+                        TEXT(
+                            "[OpenBVE Material Properties] "
+                            "Mesh %d | Material %d | "
+                            "Alpha: %.3f | Flags: %d | BlendMode: %d"
+                        ),
+                        static_cast<int32>(MeshIdNumber),
+                        MaterialIndex,
+                        Color.A,
+                        static_cast<int32>(FlagsValue),
+                        static_cast<int32>(BlendModeValue)
+                    );
                     if (MaterialObject->TryGetStringField(
                         TEXT("daytimeTextureId"),
                         DaytimeTextureId))
@@ -769,7 +816,8 @@ void AOpenBVEObjectImporter::ImportSnapshot()
             return false;
         }
 
-        if (PixelFormat != TEXT("RGBA32"))
+        if (PixelFormat != TEXT("RGBA8") &&
+            PixelFormat != TEXT("RGBA32"))
         {
             UE_LOG(
                 LogTemp,
