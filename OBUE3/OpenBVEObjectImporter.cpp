@@ -594,15 +594,37 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                     (*Materials)[MaterialIndex]->AsObject();
 
                 double BlendModeValue = 0.0;
+                double FlagsValue = 0.0;
 
                 MaterialObject->TryGetNumberField(
                     TEXT("blendMode"),
                     BlendModeValue);
 
+                MaterialObject->TryGetNumberField(
+                    TEXT("flags"),
+                    FlagsValue);
+
+                FString DaytimeTextureId;
+
+                MaterialObject->TryGetStringField(
+                    TEXT("daytimeTextureId"),
+                    DaytimeTextureId);
+
                 const bool bIsAdditive =
                     static_cast<int32>(BlendModeValue) == 1;
 
-                const bool bHasMaterialAlpha = Color.A < 0.999f;
+                const bool bHasMaterialAlpha =
+                    Color.A < 0.999f;
+
+                const bool bHasDaytimeTexture =
+                    !DaytimeTextureId.IsEmpty();
+
+                // OpenBVE MaterialFlags::DisableTextureAlpha = 16
+                const bool bDisableTextureAlpha =
+                    (static_cast<int32>(FlagsValue) & 16) != 0;
+
+                const bool bUseTextureAlpha =
+                    bHasDaytimeTexture && !bDisableTextureAlpha;
 
                 UMaterialInterface* ParentMaterial = nullptr;
 
@@ -610,7 +632,9 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                 {
                     ParentMaterial = AdditiveMaterialTemplate.Get();
                 }
-                else if (bHasMaterialAlpha && IsValid(TranslucentMaterialTemplate))
+                else if (
+                    (bHasMaterialAlpha || bUseTextureAlpha) &&
+                    IsValid(TranslucentMaterialTemplate))
                 {
                     ParentMaterial = TranslucentMaterialTemplate.Get();
                 }
@@ -633,7 +657,10 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                     MID->SetScalarParameterValue(
                         TEXT("Opacity"),
                         Color.A);
-                    FString DaytimeTextureId;
+
+                    MID->SetScalarParameterValue(
+                        TEXT("UseTextureAlpha"),
+                        bUseTextureAlpha ? 1.0f : 0.0f);
 
 
                     TArray<double> EmissiveValues;
@@ -658,15 +685,8 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                             static_cast<int32>(EmissiveValues[3])
                         );
                     }
-                    double FlagsValue = 0.0;
+                   
 
-                    MaterialObject->TryGetNumberField(
-                        TEXT("flags"),
-                        FlagsValue);
-
-                    MaterialObject->TryGetNumberField(
-                        TEXT("blendMode"),
-                        BlendModeValue);
                     // OpenBVE MaterialFlags::Emissive = 1
                     const bool bIsEmissive =
                         (static_cast<int32>(FlagsValue) & 1) != 0;
@@ -928,6 +948,42 @@ void AOpenBVEObjectImporter::ImportSnapshot()
 
         TextureData.Width = Width;
         TextureData.Height = Height;
+        int32 TransparentPixelCount = 0;
+        int32 SemiTransparentPixelCount = 0;
+        int32 OpaquePixelCount = 0;
+
+        for (int32 PixelIndex = 0;
+            PixelIndex < DecodedPixels.Num();
+            PixelIndex += 4)
+        {
+            const uint8 Alpha = DecodedPixels[PixelIndex + 3];
+
+            if (Alpha == 0)
+            {
+                ++TransparentPixelCount;
+            }
+            else if (Alpha < 255)
+            {
+                ++SemiTransparentPixelCount;
+            }
+            else
+            {
+                ++OpaquePixelCount;
+            }
+        }
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT(
+                "[OpenBVE Texture Alpha] %s | "
+                "Opaque: %d | Transparent: %d | Semi-transparent: %d"
+            ),
+            *TextureId,
+            OpaquePixelCount,
+            TransparentPixelCount,
+            SemiTransparentPixelCount
+        );
         TextureData.RGBA = MoveTemp(DecodedPixels);
 
         TextureData.CurrentFrame =
