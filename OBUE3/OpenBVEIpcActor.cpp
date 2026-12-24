@@ -1,0 +1,784 @@
+#include "OpenBVEIpcActor.h"
+
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+#include "HAL/Runnable.h"
+#include "HAL/RunnableThread.h"
+#include "Containers/Queue.h"
+
+#include <cstring>
+
+#if PLATFORM_WINDOWS
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include <Windows.h>
+#include "Windows/HideWindowsPlatformTypes.h"
+#endif
+
+// ============================================================
+// Background IPC worker
+// ============================================================
+
+class FOpenBVEIpcWorker : public FRunnable
+{
+public:
+
+    virtual uint32 Run() override
+    {
+#if PLATFORM_WINDOWS
+
+        const wchar_t* PipeName =
+            L"\\\\.\\pipe\\OpenBVE.Unreal";
+
+        HANDLE Handle = INVALID_HANDLE_VALUE;
+
+        while (!bStopRequested)
+        {
+            Handle = CreateFileW(
+                PipeName,
+                GENERIC_READ | GENERIC_WRITE,
+                0,
+                nullptr,
+                OPEN_EXISTING,
+                0,
+                nullptr
+            );
+
+            if (Handle != INVALID_HANDLE_VALUE)
+            {
+                break;
+            }
+
+            WaitNamedPipeW(PipeName, 1000);
+            FPlatformProcess::Sleep(0.1f);
+        }
+
+        if (bStopRequested)
+        {
+            return 0;
+        }
+
+        if (Handle == INVALID_HANDLE_VALUE)
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE IPC] Connection failed.")
+            );
+
+            return 0;
+        }
+
+        PipeHandle = Handle;
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE IPC] Worker connected.")
+        );
+
+        FString PingResponse;
+
+        if (!SendRequest(
+            "{\"type\":\"ping\"}\n",
+            PingResponse))
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE IPC] Ping failed.")
+            );
+
+            CloseConnection();
+            return 0;
+        }
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE IPC] Ping successful.")
+        );
+
+        // Request the static-object snapshot once after connecting.
+        // The snapshot can be much larger than ordinary train-state responses.
+        FString StaticSnapshotResponse;
+        if (SendRequest(
+            "{\"type\":\"getStaticObjectSnapshot\"}\n",
+            StaticSnapshotResponse))
+        {
+            StaticObjectSnapshotQueue.Enqueue(StaticSnapshotResponse);
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE IPC] Static-object snapshot received (%d characters)."),
+                StaticSnapshotResponse.Len()
+            );
+        }
+        else
+        {
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[OpenBVE IPC] Static-object snapshot request failed. Train-state polling will continue.")
+            );
+        }
+
+        while (!bStopRequested)
+        {
+            // Process queued control commands first.
+
+            FString Command;
+
+            while (CommandQueue.Dequeue(Command))
+            {
+                FTCHARToUTF8 Converted(*Command);
+
+                FString CommandResponse;
+
+                if (SendRequest(
+                    Converted.Get(),
+                    CommandResponse))
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Display,
+                        TEXT("[OpenBVE IPC] Control response: %s"),
+                        *CommandResponse
+                    );
+                }
+                else
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Error,
+                        TEXT("[OpenBVE IPC] Control request failed.")
+                    );
+
+                    bStopRequested = true;
+                    break;
+                }
+            }
+
+            if (bStopRequested)
+            {
+                break;
+            }
+
+            // Poll simulation state.
+
+            FString StateResponse;
+
+            if (!SendRequest(
+                "{\"type\":\"getState\"}\n",
+                StateResponse))
+            {
+                UE_LOG(
+                    LogTemp,
+                    Error,
+                    TEXT("[OpenBVE IPC] State request failed.")
+                );
+
+                break;
+            }
+
+            ResponseQueue.Enqueue(StateResponse);
+
+            // Wait approximately 100 milliseconds.
+
+            for (int32 i = 0; i < 10 && !bStopRequested; i++)
+            {
+                FPlatformProcess::Sleep(0.01f);
+            }
+        }
+
+        CloseConnection();
+
+#endif
+
+        return 0;
+    }
+
+    virtual void Stop() override
+    {
+        bStopRequested = true;
+    }
+
+    void QueueSetHandles(
+        int32 Power,
+        int32 Brake,
+        int32 Reverser
+    )
+    {
+        FString Command = FString::Printf(
+            TEXT(
+                "{\"type\":\"setHandles\","
+                "\"powerNotch\":%d,"
+                "\"brakeNotch\":%d,"
+                "\"reverser\":%d}\n"
+            ),
+            Power,
+            Brake,
+            Reverser
+        );
+
+        CommandQueue.Enqueue(Command);
+    }
+
+    bool DequeueResponse(FString& OutResponse)
+    {
+        return ResponseQueue.Dequeue(OutResponse);
+    }
+
+    bool DequeueStaticObjectSnapshot(FString& OutResponse)
+    {
+        return StaticObjectSnapshotQueue.Dequeue(OutResponse);
+    }
+
+private:
+
+    FThreadSafeBool bStopRequested = false;
+
+    TQueue<FString, EQueueMode::Mpsc> CommandQueue;
+
+    TQueue<FString, EQueueMode::Mpsc> ResponseQueue;
+
+    TQueue<FString, EQueueMode::Mpsc> StaticObjectSnapshotQueue;
+
+#if PLATFORM_WINDOWS
+
+    HANDLE PipeHandle = INVALID_HANDLE_VALUE;
+
+    bool SendRequest(
+        const char* Request,
+        FString& OutResponse
+    )
+    {
+        if (PipeHandle == INVALID_HANDLE_VALUE)
+        {
+            return false;
+        }
+
+        DWORD TotalBytes = static_cast<DWORD>(
+            strlen(Request)
+            );
+
+        DWORD TotalWritten = 0;
+
+        while (TotalWritten < TotalBytes && !bStopRequested)
+        {
+            DWORD BytesWritten = 0;
+
+            BOOL Result = WriteFile(
+                PipeHandle,
+                Request + TotalWritten,
+                TotalBytes - TotalWritten,
+                &BytesWritten,
+                nullptr
+            );
+
+            if (!Result || BytesWritten == 0)
+            {
+                return false;
+            }
+
+            TotalWritten += BytesWritten;
+        }
+
+        if (bStopRequested)
+        {
+            return false;
+        }
+
+        TArray<char> Response;
+        Response.Reserve(64 * 1024);
+
+        // Static-object snapshots can be several megabytes. Keep a hard limit
+        // to avoid unbounded allocation if the pipe sends malformed data.
+        constexpr int32 MaxResponseBytes = 64 * 1024 * 1024;
+        bool bReceivedNewline = false;
+
+        while (!bStopRequested && Response.Num() < MaxResponseBytes)
+        {
+            DWORD AvailableBytes = 0;
+
+            BOOL PeekResult = PeekNamedPipe(
+                PipeHandle,
+                nullptr,
+                0,
+                nullptr,
+                &AvailableBytes,
+                nullptr
+            );
+
+            if (!PeekResult)
+            {
+                return false;
+            }
+
+            if (AvailableBytes == 0)
+            {
+                FPlatformProcess::Sleep(0.001f);
+                continue;
+            }
+
+            char Character = 0;
+            DWORD BytesRead = 0;
+
+            BOOL ReadResult = ReadFile(
+                PipeHandle,
+                &Character,
+                1,
+                &BytesRead,
+                nullptr
+            );
+
+            if (!ReadResult || BytesRead == 0)
+            {
+                return false;
+            }
+
+            if (Character == '\n')
+            {
+                bReceivedNewline = true;
+                break;
+            }
+
+            if (Character != '\r')
+            {
+                Response.Add(Character);
+            }
+        }
+
+        if (!bReceivedNewline || bStopRequested)
+        {
+            return false;
+        }
+
+        Response.Add('\0');
+
+        OutResponse = UTF8_TO_TCHAR(Response.GetData());
+
+        return true;
+    }
+
+    void CloseConnection()
+    {
+        if (PipeHandle != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(PipeHandle);
+
+            PipeHandle = INVALID_HANDLE_VALUE;
+
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE IPC] Connection closed.")
+            );
+        }
+    }
+
+#endif
+};
+
+// ============================================================
+// Unreal Actor
+// ============================================================
+
+AOpenBVEIpcActor::AOpenBVEIpcActor()
+{
+    PrimaryActorTick.bCanEverTick = true;
+}
+
+void AOpenBVEIpcActor::BeginPlay()
+{
+    Super::BeginPlay();
+
+    StartWorker();
+}
+
+void AOpenBVEIpcActor::Tick(float DeltaTime)
+{
+    Super::Tick(DeltaTime);
+
+    if (Worker == nullptr)
+    {
+        return;
+    }
+
+    FString Response;
+
+    while (Worker->DequeueResponse(Response))
+    {
+        ParseStateResponse(Response);
+    }
+
+    FString SnapshotResponse;
+    while (Worker->DequeueStaticObjectSnapshot(SnapshotResponse))
+    {
+        StaticObjectSnapshotJson = SnapshotResponse;
+        StaticObjectSnapshotReceived = true;
+    }
+}
+
+void AOpenBVEIpcActor::EndPlay(
+    const EEndPlayReason::Type EndPlayReason
+)
+{
+    StopWorker();
+
+    Super::EndPlay(EndPlayReason);
+}
+
+// ============================================================
+// Control interface
+// ============================================================
+
+void AOpenBVEIpcActor::SetTrainHandles(
+    int32 NewPowerNotch,
+    int32 NewBrakeNotch,
+    int32 NewReverser
+)
+{
+    if (Worker == nullptr)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE IPC] Cannot send controls: worker unavailable.")
+        );
+
+        return;
+    }
+
+    Worker->QueueSetHandles(
+        NewPowerNotch,
+        NewBrakeNotch,
+        NewReverser
+    );
+
+    UE_LOG(
+        LogTemp,
+        Display,
+        TEXT(
+            "[OpenBVE IPC] Queued handles: "
+            "Power=%d Brake=%d Reverser=%d"
+        ),
+        NewPowerNotch,
+        NewBrakeNotch,
+        NewReverser
+    );
+}
+
+// ============================================================
+// Worker management
+// ============================================================
+
+void AOpenBVEIpcActor::StartWorker()
+{
+    if (Worker != nullptr)
+    {
+        return;
+    }
+
+    Worker = new FOpenBVEIpcWorker();
+
+    WorkerThread = FRunnableThread::Create(
+        Worker,
+        TEXT("OpenBVE_IPC_Worker"),
+        0,
+        TPri_Normal
+    );
+
+    if (WorkerThread == nullptr)
+    {
+        delete Worker;
+        Worker = nullptr;
+
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[OpenBVE IPC] Failed to create worker thread.")
+        );
+    }
+}
+
+void AOpenBVEIpcActor::StopWorker()
+{
+    if (Worker != nullptr)
+    {
+        Worker->Stop();
+    }
+
+    if (WorkerThread != nullptr)
+    {
+        WorkerThread->WaitForCompletion();
+
+        delete WorkerThread;
+        WorkerThread = nullptr;
+    }
+
+    if (Worker != nullptr)
+    {
+        delete Worker;
+        Worker = nullptr;
+    }
+
+    UE_LOG(
+        LogTemp,
+        Display,
+        TEXT("[OpenBVE IPC] Worker stopped.")
+    );
+}
+
+// ============================================================
+// JSON parsing
+// ============================================================
+
+bool AOpenBVEIpcActor::ParseStateResponse(
+    const FString& ResponseText
+)
+{
+    TSharedPtr<FJsonObject> RootObject;
+
+    TSharedRef<TJsonReader<>> Reader =
+        TJsonReaderFactory<>::Create(ResponseText);
+
+    if (!FJsonSerializer::Deserialize(Reader, RootObject)
+        || !RootObject.IsValid())
+    {
+        return false;
+    }
+
+    FString ResponseType;
+    FString ResponseStatus;
+
+    RootObject->TryGetStringField(
+        TEXT("type"),
+        ResponseType
+    );
+
+    RootObject->TryGetStringField(
+        TEXT("status"),
+        ResponseStatus
+    );
+
+    if (ResponseType != TEXT("state")
+        || ResponseStatus != TEXT("ok"))
+    {
+        return false;
+    }
+
+    // Retrieve the state object.
+    const TSharedPtr<FJsonObject>* StateObject = nullptr;
+
+    if (!RootObject->TryGetObjectField(
+        TEXT("state"),
+        StateObject)
+        || !StateObject
+        || !StateObject->IsValid())
+    {
+        return false;
+    }
+
+    const TSharedPtr<FJsonObject>& State = *StateObject;
+
+    // ============================================================
+    // Parse OpenBVE camera state
+    // ============================================================
+
+    CameraStateValid = false;
+
+    const TSharedPtr<FJsonObject>* CameraObject = nullptr;
+
+    if (State->TryGetObjectField(
+        TEXT("Camera"),
+        CameraObject)
+        && CameraObject
+        && CameraObject->IsValid())
+    {
+        const TSharedPtr<FJsonObject>& Camera = *CameraObject;
+
+        Camera->TryGetNumberField(TEXT("X"), CameraState.X);
+        Camera->TryGetNumberField(TEXT("Y"), CameraState.Y);
+        Camera->TryGetNumberField(TEXT("Z"), CameraState.Z);
+
+        Camera->TryGetNumberField(TEXT("DirectionX"), CameraState.DirectionX);
+        Camera->TryGetNumberField(TEXT("DirectionY"), CameraState.DirectionY);
+        Camera->TryGetNumberField(TEXT("DirectionZ"), CameraState.DirectionZ);
+
+        Camera->TryGetNumberField(TEXT("UpX"), CameraState.UpX);
+        Camera->TryGetNumberField(TEXT("UpY"), CameraState.UpY);
+        Camera->TryGetNumberField(TEXT("UpZ"), CameraState.UpZ);
+
+        Camera->TryGetNumberField(TEXT("SideX"), CameraState.SideX);
+        Camera->TryGetNumberField(TEXT("SideY"), CameraState.SideY);
+        Camera->TryGetNumberField(TEXT("SideZ"), CameraState.SideZ);
+
+        Camera->TryGetNumberField(
+            TEXT("VerticalViewingAngle"),
+            CameraState.VerticalViewingAngle);
+
+        Camera->TryGetNumberField(
+            TEXT("HorizontalViewingAngle"),
+            CameraState.HorizontalViewingAngle);
+
+        CameraStateValid = true;
+
+        UE_LOG(
+            LogTemp,
+            Log,
+            TEXT("[OpenBVE Camera] Position: X=%.3f Y=%.3f Z=%.3f"),
+            CameraState.X,
+            CameraState.Y,
+            CameraState.Z
+        );
+    }
+    else
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE Camera] Camera data missing.")
+        );
+    }
+
+    // ============================================================
+    // Continue parsing existing simulation state
+    // ============================================================
+
+    State->TryGetBoolField(
+        TEXT("SimulationLoaded"),
+        SimulationLoaded
+    );
+
+    double NumberValue = 0.0;
+
+    if (State->TryGetNumberField(
+        TEXT("SpeedMetersPerSecond"),
+        NumberValue))
+    {
+        SpeedMetersPerSecond = static_cast<float>(NumberValue);
+    }
+
+    if (State->TryGetNumberField(
+        TEXT("TrackPositionMeters"),
+        NumberValue))
+    {
+        TrackPositionMeters = static_cast<float>(NumberValue);
+    }
+    State->TryGetNumberField(TEXT("TrackIndex"), TrackIndex);
+
+    State->TryGetNumberField(TEXT("WorldX"), WorldX);
+    State->TryGetNumberField(TEXT("WorldY"), WorldY);
+    State->TryGetNumberField(TEXT("WorldZ"), WorldZ);
+
+    State->TryGetNumberField(TEXT("DirectionX"), DirectionX);
+    State->TryGetNumberField(TEXT("DirectionY"), DirectionY);
+    State->TryGetNumberField(TEXT("DirectionZ"), DirectionZ);
+    
+    State->TryGetNumberField(TEXT("UpX"), UpX);
+    State->TryGetNumberField(TEXT("UpY"), UpY);
+    State->TryGetNumberField(TEXT("UpZ"), UpZ);
+
+    UE_LOG(LogTemp, Log,
+        TEXT("[OpenBVE IPC] World Position: X=%.3f Y=%.3f Z=%.3f | Track=%d"),
+        WorldX, WorldY, WorldZ, TrackIndex);
+
+    UE_LOG(LogTemp, Log,
+        TEXT("[OpenBVE IPC] Direction: X=%.3f Y=%.3f Z=%.3f"),
+        DirectionX, DirectionY, DirectionZ);
+
+    if (State->TryGetNumberField(
+        TEXT("PowerNotch"),
+        NumberValue))
+    {
+        PowerNotch = static_cast<int32>(NumberValue);
+    }
+
+    if (State->TryGetNumberField(
+        TEXT("BrakeNotch"),
+        NumberValue))
+    {
+        BrakeNotch = static_cast<int32>(NumberValue);
+    }
+
+    if (State->TryGetNumberField(
+        TEXT("Reverser"),
+        NumberValue))
+    {
+        Reverser = static_cast<int32>(NumberValue);
+    }
+
+    if (State->TryGetNumberField(
+        TEXT("Sequence"),
+        NumberValue))
+    {
+        Sequence = static_cast<int32>(NumberValue);
+    }
+
+
+
+    State->TryGetStringField(
+        TEXT("Status"),
+        SimulationStatus
+    );
+
+    // Parse individual car states
+    Cars.Reset();
+
+    const TArray<TSharedPtr<FJsonValue>>* CarArray = nullptr;
+
+    if (State->TryGetArrayField(TEXT("Cars"), CarArray) && CarArray)
+    {
+        for (const TSharedPtr<FJsonValue>& CarValue : *CarArray)
+        {
+            if (!CarValue.IsValid())
+            {
+                continue;
+            }
+
+            TSharedPtr<FJsonObject> CarObject = CarValue->AsObject();
+
+            if (!CarObject.IsValid())
+            {
+                continue;
+            }
+
+            FOpenBVECarState CarState;
+            double Value = 0.0;
+
+            if (CarObject->TryGetNumberField(TEXT("Index"), Value))
+                CarState.Index = static_cast<int32>(Value);
+
+            CarObject->TryGetNumberField(TEXT("TrackPosition"), CarState.TrackPosition);
+
+            CarObject->TryGetNumberField(TEXT("WorldX"), CarState.WorldX);
+            CarObject->TryGetNumberField(TEXT("WorldY"), CarState.WorldY);
+            CarObject->TryGetNumberField(TEXT("WorldZ"), CarState.WorldZ);
+
+            CarObject->TryGetNumberField(TEXT("DirectionX"), CarState.DirectionX);
+            CarObject->TryGetNumberField(TEXT("DirectionY"), CarState.DirectionY);
+            CarObject->TryGetNumberField(TEXT("DirectionZ"), CarState.DirectionZ);
+
+            CarObject->TryGetNumberField(TEXT("UpX"), CarState.UpX);
+            CarObject->TryGetNumberField(TEXT("UpY"), CarState.UpY);
+            CarObject->TryGetNumberField(TEXT("UpZ"), CarState.UpZ);
+
+            CarObject->TryGetNumberField(TEXT("SideX"), CarState.SideX);
+            CarObject->TryGetNumberField(TEXT("SideY"), CarState.SideY);
+            CarObject->TryGetNumberField(TEXT("SideZ"), CarState.SideZ);
+
+            Cars.Add(CarState);
+        }
+    }
+
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[OpenBVE] Parsed %d car states"),
+        Cars.Num()
+    );
+
+    return true;
+}

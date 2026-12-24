@@ -1,0 +1,542 @@
+#include "OpenBVEObjectImporter.h"
+
+#include "OpenBVEIpcActor.h"
+#include "ProceduralMeshComponent.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Components/SceneComponent.h"
+
+namespace
+{
+    struct FOpenBVESectionBuildData
+    {
+        TArray<FVector> Vertices;
+        TArray<int32> Triangles;
+        TArray<FVector> Normals;
+        TArray<FVector2D> UVs;
+        TArray<FProcMeshTangent> Tangents;
+        TArray<FColor> Colors;
+    };
+
+    static bool ReadNumberArray(
+        const TSharedPtr<FJsonObject>& Object,
+        const FString& Field,
+        TArray<double>& OutValues)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+        if (!Object.IsValid() || !Object->TryGetArrayField(Field, Values) || !Values)
+        {
+            return false;
+        }
+
+        OutValues.Reset();
+        for (const TSharedPtr<FJsonValue>& Value : *Values)
+        {
+            if (!Value.IsValid() || Value->Type != EJson::Number)
+            {
+                return false;
+            }
+            OutValues.Add(Value->AsNumber());
+        }
+        return true;
+    }
+
+    static bool ReadNumberArrayValue(
+        const TSharedPtr<FJsonValue>& JsonValue,
+        TArray<double>& OutValues)
+    {
+        if (!JsonValue.IsValid() || JsonValue->Type != EJson::Array)
+        {
+            return false;
+        }
+
+        OutValues.Reset();
+        for (const TSharedPtr<FJsonValue>& Value : JsonValue->AsArray())
+        {
+            if (!Value.IsValid() || Value->Type != EJson::Number)
+            {
+                return false;
+            }
+            OutValues.Add(Value->AsNumber());
+        }
+        return true;
+    }
+
+    static TSharedPtr<FJsonObject> GetObjectField(
+        const TSharedPtr<FJsonObject>& Object,
+        const TCHAR* Field)
+    {
+        const TSharedPtr<FJsonObject>* Found = nullptr;
+        if (Object.IsValid() && Object->TryGetObjectField(Field, Found) && Found && Found->IsValid())
+        {
+            return *Found;
+        }
+        return nullptr;
+    }
+
+    static const TArray<TSharedPtr<FJsonValue>>* GetArrayField(
+        const TSharedPtr<FJsonObject>& Object,
+        const TCHAR* Field)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Found = nullptr;
+        if (Object.IsValid())
+        {
+            Object->TryGetArrayField(Field, Found);
+        }
+        return Found;
+    }
+
+    static FLinearColor ReadMaterialColor(const TSharedPtr<FJsonObject>& Material)
+    {
+        TArray<double> RGBA;
+        if (!ReadNumberArray(Material, TEXT("color"), RGBA) || RGBA.Num() < 3)
+        {
+            return FLinearColor::White;
+        }
+
+        const double R = RGBA[0] / 255.0;
+        const double G = RGBA[1] / 255.0;
+        const double B = RGBA[2] / 255.0;
+        const double A = RGBA.Num() > 3 ? RGBA[3] / 255.0 : 1.0;
+        return FLinearColor(R, G, B, A);
+    }
+
+    static void AddFaceCorner(
+        int32 SourceIndex,
+        const TArray<TArray<double>>& SourceVertices,
+        const FVector& SourceNormal,
+        double UnitScale,
+        bool bInvertHorizontalAxis,
+        TArray<FVector>& OutVertices,
+        TArray<FVector>& OutNormals,
+        TArray<FVector2D>& OutUVs,
+        TArray<FProcMeshTangent>& OutTangents,
+        TArray<FColor>& OutColors)
+    {
+        if (!SourceVertices.IsValidIndex(SourceIndex) || SourceVertices[SourceIndex].Num() < 3)
+        {
+            return;
+        }
+
+        const TArray<double>& V = SourceVertices[SourceIndex];
+
+        // OpenBVE lateral +X is mapped to Unreal -Y. This changes handedness,
+        // so triangle winding is reversed separately when bReverseTriangleWinding is enabled.
+        const double UnrealY = bInvertHorizontalAxis ? -V[0] : V[0];
+        OutVertices.Add(FVector(V[2], UnrealY, V[1]) * UnitScale);
+
+        const double NormalY = bInvertHorizontalAxis ? -SourceNormal.X : SourceNormal.X;
+        FVector N(SourceNormal.Z, NormalY, SourceNormal.Y);
+        N.Normalize();
+        OutNormals.Add(N);
+
+        OutUVs.Add(FVector2D(
+            V.Num() > 3 ? V[3] : 0.0,
+            V.Num() > 4 ? V[4] : 0.0));
+
+        OutTangents.Add(FProcMeshTangent(1.0f, 0.0f, 0.0f));
+        OutColors.Add(FColor::White);
+    }
+}
+
+AOpenBVEObjectImporter::AOpenBVEObjectImporter()
+{
+    PrimaryActorTick.bCanEverTick = true;
+
+    USceneComponent* SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+    SetRootComponent(SceneRoot);
+}
+
+void AOpenBVEObjectImporter::BeginPlay()
+{
+    Super::BeginPlay();
+}
+
+void AOpenBVEObjectImporter::Tick(float DeltaTime)
+{
+    Super::Tick(DeltaTime);
+
+    if (bImportAutomatically && !bHasImportedSnapshot &&
+        IsValid(IpcActor) && IpcActor->StaticObjectSnapshotReceived)
+    {
+        ImportSnapshot();
+    }
+}
+
+FVector AOpenBVEObjectImporter::ConvertOpenBVEPosition(const FVector& Value) const
+{
+    const double UnrealY = bInvertOpenBVEHorizontalAxis ? -Value.X : Value.X;
+    return FVector(Value.Z, UnrealY, Value.Y) * OpenBVEUnitsToCentimeters;
+}
+
+FVector AOpenBVEObjectImporter::ConvertOpenBVENormal(const FVector& Value) const
+{
+    const double UnrealY = bInvertOpenBVEHorizontalAxis ? -Value.X : Value.X;
+    FVector Result(Value.Z, UnrealY, Value.Y);
+    Result.Normalize();
+    return Result;
+}
+
+void AOpenBVEObjectImporter::ClearImportedObjects()
+{
+    for (UProceduralMeshComponent* Component : ImportedComponents)
+    {
+        if (IsValid(Component))
+        {
+            Component->DestroyComponent();
+        }
+    }
+
+    ImportedComponents.Reset();
+    ImportedInstanceCount = 0;
+    ImportedMeshCount = 0;
+    bHasImportedSnapshot = false;
+}
+
+void AOpenBVEObjectImporter::ImportSnapshot()
+{
+    if (!IsValid(IpcActor) || IpcActor->StaticObjectSnapshotJson.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[OpenBVE Objects] No snapshot JSON is available."));
+        return;
+    }
+
+    TSharedPtr<FJsonObject> Root;
+    const TSharedRef<TJsonReader<>> Reader =
+        TJsonReaderFactory<>::Create(IpcActor->StaticObjectSnapshotJson);
+
+    if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+    {
+        UE_LOG(LogTemp, Error, TEXT("[OpenBVE Objects] Snapshot JSON could not be parsed."));
+        return;
+    }
+
+    // Host response wraps the OpenBVE snapshot in "staticObjects".
+    TSharedPtr<FJsonObject> Snapshot = GetObjectField(Root, TEXT("staticObjects"));
+    if (!Snapshot.IsValid())
+    {
+        // Also accept a direct OpenBVE staticObjectSnapshot response.
+        Snapshot = Root;
+    }
+
+    const TArray<TSharedPtr<FJsonValue>>* MeshArray =
+        GetArrayField(Snapshot, TEXT("meshDefinitions"));
+    if (!MeshArray)
+    {
+        MeshArray = GetArrayField(Snapshot, TEXT("meshes"));
+    }
+
+    const TArray<TSharedPtr<FJsonValue>>* InstanceArray =
+        GetArrayField(Snapshot, TEXT("instances"));
+
+    if (!MeshArray || !InstanceArray)
+    {
+        UE_LOG(LogTemp, Error,
+            TEXT("[OpenBVE Objects] Snapshot is missing meshDefinitions/meshes or instances."));
+        return;
+    }
+
+    TMap<int32, TSharedPtr<FJsonObject>> MeshesById;
+    for (const TSharedPtr<FJsonValue>& MeshValue : *MeshArray)
+    {
+        if (!MeshValue.IsValid() || MeshValue->Type != EJson::Object)
+        {
+            continue;
+        }
+
+        TSharedPtr<FJsonObject> Mesh = MeshValue->AsObject();
+        double MeshIdNumber = INDEX_NONE;
+        if (Mesh.IsValid() && Mesh->TryGetNumberField(TEXT("meshId"), MeshIdNumber))
+        {
+            MeshesById.Add(static_cast<int32>(MeshIdNumber), Mesh);
+        }
+    }
+
+    ClearImportedObjects();
+
+    for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
+    {
+        if (!InstanceValue.IsValid() || InstanceValue->Type != EJson::Object)
+        {
+            continue;
+        }
+
+        TSharedPtr<FJsonObject> Instance = InstanceValue->AsObject();
+        double MeshIdNumber = INDEX_NONE;
+        if (!Instance.IsValid() ||
+            !Instance->TryGetNumberField(TEXT("meshId"), MeshIdNumber))
+        {
+            continue;
+        }
+
+        const TSharedPtr<FJsonObject>* MeshPtr = MeshesById.Find(static_cast<int32>(MeshIdNumber));
+        if (!MeshPtr || !MeshPtr->IsValid())
+        {
+            continue;
+        }
+        const TSharedPtr<FJsonObject> Mesh = *MeshPtr;
+
+        TArray<double> PositionValues;
+        if (!ReadNumberArray(Instance, TEXT("worldPosition"), PositionValues) ||
+            PositionValues.Num() < 3)
+        {
+            continue;
+        }
+
+        TArray<TArray<double>> SourceVertices;
+        const TArray<TSharedPtr<FJsonValue>>* VertexArray =
+            GetArrayField(Mesh, TEXT("vertices"));
+        if (!VertexArray)
+        {
+            continue;
+        }
+
+        for (const TSharedPtr<FJsonValue>& VertexValue : *VertexArray)
+        {
+            TArray<double> Vertex;
+            if (!ReadNumberArrayValue(VertexValue, Vertex))
+            {
+                Vertex.Reset();
+            }
+            SourceVertices.Add(MoveTemp(Vertex));
+        }
+
+        const TArray<TSharedPtr<FJsonValue>>* FaceArray =
+            GetArrayField(Mesh, TEXT("faces"));
+        if (!FaceArray)
+        {
+            continue;
+        }
+
+        TMap<int32, FOpenBVESectionBuildData> Sections;
+
+        for (const TSharedPtr<FJsonValue>& FaceValue : *FaceArray)
+        {
+            if (!FaceValue.IsValid() || FaceValue->Type != EJson::Object)
+            {
+                continue;
+            }
+
+            TSharedPtr<FJsonObject> Face = FaceValue->AsObject();
+            double MaterialIndexNumber = 0.0;
+            Face->TryGetNumberField(TEXT("materialIndex"), MaterialIndexNumber);
+            const int32 MaterialIndex = static_cast<int32>(MaterialIndexNumber);
+
+            const TArray<TSharedPtr<FJsonValue>>* FaceVertices =
+                GetArrayField(Face, TEXT("vertices"));
+            if (!FaceVertices || FaceVertices->Num() < 3)
+            {
+                continue;
+            }
+
+            FOpenBVESectionBuildData& Section = Sections.FindOrAdd(MaterialIndex);
+
+            struct FCorner
+            {
+                int32 Index = INDEX_NONE;
+                FVector Normal = FVector::UpVector;
+            };
+            TArray<FCorner> Corners;
+
+            for (const TSharedPtr<FJsonValue>& CornerValue : *FaceVertices)
+            {
+                if (!CornerValue.IsValid() || CornerValue->Type != EJson::Object)
+                {
+                    continue;
+                }
+
+                TSharedPtr<FJsonObject> CornerObject = CornerValue->AsObject();
+                double IndexNumber = INDEX_NONE;
+                CornerObject->TryGetNumberField(TEXT("index"), IndexNumber);
+
+                const TArray<TSharedPtr<FJsonValue>>* NormalArray =
+                    GetArrayField(CornerObject, TEXT("normal"));
+
+                FVector Normal = FVector::UpVector;
+                if (NormalArray && NormalArray->Num() >= 3 &&
+                    (*NormalArray)[0].IsValid() &&
+                    (*NormalArray)[1].IsValid() &&
+                    (*NormalArray)[2].IsValid())
+                {
+                    Normal = FVector(
+                        (*NormalArray)[0]->AsNumber(),
+                        (*NormalArray)[1]->AsNumber(),
+                        (*NormalArray)[2]->AsNumber());
+                }
+
+                Corners.Add({ static_cast<int32>(IndexNumber), Normal });
+            }
+
+            // OpenBVE's exported face-corner stream can contain an already-
+            // triangulated list. In that representation each consecutive group
+            // of three corners is an independent triangle (the supplied sample
+            // has 21 corners with the normal changing at each group of three).
+            // Feeding that stream to a triangle fan incorrectly connects distant
+            // triangles and produces large wedge-shaped surfaces.
+            //
+            // Keep ordinary triangles and quads as polygons (a quad is split
+            // into two triangles). For larger streams divisible by three, retain
+            // the explicit triangle grouping. This also preserves per-corner
+            // normals and UVs because each output corner gets its own vertex.
+            auto AppendTriangle = [&] (const FCorner& A, const FCorner& B, const FCorner& C)
+            {
+                FCorner TriangleCorners[3];
+                if (bReverseTriangleWinding)
+                {
+                    TriangleCorners[0] = A;
+                    TriangleCorners[1] = C;
+                    TriangleCorners[2] = B;
+                }
+                else
+                {
+                    TriangleCorners[0] = A;
+                    TriangleCorners[1] = B;
+                    TriangleCorners[2] = C;
+                }
+                for (const FCorner& Corner : TriangleCorners)
+                {
+                    if (!SourceVertices.IsValidIndex(Corner.Index) ||
+                        SourceVertices[Corner.Index].Num() < 3)
+                    {
+                        return; // Reject the whole triangle; never leave partial indices.
+                    }
+                }
+
+                const int32 FirstIndex = Section.Vertices.Num();
+                for (const FCorner& Corner : TriangleCorners)
+                {
+                    AddFaceCorner(
+                        Corner.Index,
+                        SourceVertices,
+                        Corner.Normal,
+                        OpenBVEUnitsToCentimeters,
+                        bInvertOpenBVEHorizontalAxis,
+                        Section.Vertices,
+                        Section.Normals,
+                        Section.UVs,
+                        Section.Tangents,
+                        Section.Colors);
+                }
+
+                if (Section.Vertices.Num() == FirstIndex + 3)
+                {
+                    Section.Triangles.Add(FirstIndex);
+                    Section.Triangles.Add(FirstIndex + 1);
+                    Section.Triangles.Add(FirstIndex + 2);
+                }
+            };
+
+            if (Corners.Num() > 4 && (Corners.Num() % 3) == 0)
+            {
+                // Explicit triangle-list representation: (0,1,2), (3,4,5), ...
+                for (int32 CornerIndex = 0; CornerIndex + 2 < Corners.Num(); CornerIndex += 3)
+                {
+                    AppendTriangle(
+                        Corners[CornerIndex],
+                        Corners[CornerIndex + 1],
+                        Corners[CornerIndex + 2]);
+                }
+            }
+            else
+            {
+                // Normal OpenBVE polygon face: triangle or quad (and any
+                // non-triangle-list polygon) triangulated as a fan.
+                for (int32 Triangle = 1; Triangle + 1 < Corners.Num(); ++Triangle)
+                {
+                    AppendTriangle(
+                        Corners[0],
+                        Corners[Triangle],
+                        Corners[Triangle + 1]);
+                }
+            }
+        }
+
+        UProceduralMeshComponent* ProcMesh = NewObject<UProceduralMeshComponent>(
+            this,
+            UProceduralMeshComponent::StaticClass(),
+            NAME_None,
+            RF_Transactional);
+
+        if (!ProcMesh)
+        {
+            continue;
+        }
+
+        ProcMesh->SetupAttachment(RootComponent);
+        ProcMesh->SetMobility(EComponentMobility::Movable);
+        ProcMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        ProcMesh->bUseAsyncCooking = false;
+        ProcMesh->RegisterComponent();
+
+        TArray<int32> SortedMaterialIndices;
+        Sections.GetKeys(SortedMaterialIndices);
+        SortedMaterialIndices.Sort();
+
+        for (int32 MaterialIndex : SortedMaterialIndices)
+        {
+            FOpenBVESectionBuildData& Section = Sections.FindChecked(MaterialIndex);
+            if (Section.Triangles.Num() < 3)
+            {
+                continue;
+            }
+
+            ProcMesh->CreateMeshSection(
+                MaterialIndex,
+                Section.Vertices,
+                Section.Triangles,
+                Section.Normals,
+                Section.UVs,
+                Section.Colors,
+                Section.Tangents,
+                false);
+
+            const TArray<TSharedPtr<FJsonValue>>* Materials =
+                GetArrayField(Mesh, TEXT("materials"));
+            if (Materials && Materials->IsValidIndex(MaterialIndex) &&
+                (*Materials)[MaterialIndex].IsValid() &&
+                (*Materials)[MaterialIndex]->Type == EJson::Object)
+            {
+                const FLinearColor Color =
+                    ReadMaterialColor((*Materials)[MaterialIndex]->AsObject());
+
+                UMaterialInstanceDynamic* MID =
+                    UMaterialInstanceDynamic::Create(
+                        UMaterial::GetDefaultMaterial(MD_Surface), this);
+                if (MID)
+                {
+                    MID->SetVectorParameterValue(TEXT("BaseColor"), Color);
+                    MID->SetVectorParameterValue(TEXT("Color"), Color);
+                    ProcMesh->SetMaterial(MaterialIndex, MID);
+                }
+            }
+        }
+
+        FVector OpenBVEPosition(
+            PositionValues[0],
+            PositionValues[1],
+            PositionValues[2]);
+
+        ProcMesh->SetWorldLocation(
+            GetActorTransform().TransformPosition(
+                ConvertOpenBVEPosition(OpenBVEPosition)));
+
+        // The exported ModelMatrix currently carries view-relative translation
+        // in the sample snapshots. Use worldPosition for placement; orientation
+        // support will be calibrated against a rotated OpenBVE object next.
+        ProcMesh->SetWorldRotation(GetActorRotation());
+
+        ImportedComponents.Add(ProcMesh);
+        ++ImportedInstanceCount;
+    }
+
+    ImportedMeshCount = MeshesById.Num();
+    bHasImportedSnapshot = true;
+
+    UE_LOG(LogTemp, Display,
+        TEXT("[OpenBVE Objects] Imported %d instances from %d mesh definitions."),
+        ImportedInstanceCount,
+        ImportedMeshCount);
+}

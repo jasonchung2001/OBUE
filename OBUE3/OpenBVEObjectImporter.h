@@ -1,0 +1,62 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "OpenBVEObjectImporter.generated.h"
+
+class AOpenBVEIpcActor;
+class UProceduralMeshComponent;
+
+/**
+ * Builds static OpenBVE track objects from the snapshot supplied by AOpenBVEIpcActor.
+ * This first importer creates one procedural component per exported instance.
+ */
+UCLASS()
+class OBUE3_API AOpenBVEObjectImporter : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AOpenBVEObjectImporter();
+
+    virtual void Tick(float DeltaTime) override;
+
+    UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "OpenBVE|Objects")
+    TObjectPtr<AOpenBVEIpcActor> IpcActor = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Objects")
+    double OpenBVEUnitsToCentimeters = 100.0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Objects")
+    bool bInvertOpenBVEHorizontalAxis = true;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Objects")
+    bool bReverseTriangleWinding = true;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Objects")
+    bool bImportAutomatically = true;
+
+    UFUNCTION(BlueprintCallable, Category = "OpenBVE|Objects")
+    void ImportSnapshot();
+
+    UFUNCTION(BlueprintCallable, Category = "OpenBVE|Objects")
+    void ClearImportedObjects();
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
+    int32 ImportedInstanceCount = 0;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
+    int32 ImportedMeshCount = 0;
+
+protected:
+    virtual void BeginPlay() override;
+
+private:
+    bool bHasImportedSnapshot = false;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UProceduralMeshComponent>> ImportedComponents;
+
+    FVector ConvertOpenBVEPosition(const FVector& Value) const;
+    FVector ConvertOpenBVENormal(const FVector& Value) const;
+};
