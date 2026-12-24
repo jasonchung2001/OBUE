@@ -581,10 +581,49 @@ void AOpenBVEObjectImporter::ImportSnapshot()
             {
                 const FLinearColor Color =
                     ReadMaterialColor((*Materials)[MaterialIndex]->AsObject());
+                UMaterialInterface* ParentMaterial =
+                    IsValid(TexturedMaterialTemplate)
+                    ? TexturedMaterialTemplate.Get()
+                    : UMaterial::GetDefaultMaterial(MD_Surface);
 
                 UMaterialInstanceDynamic* MID =
-                    UMaterialInstanceDynamic::Create(
-                        UMaterial::GetDefaultMaterial(MD_Surface), this);
+                    UMaterialInstanceDynamic::Create(ParentMaterial, this);
+
+                if (MID)
+                {
+                    MID->SetVectorParameterValue(TEXT("BaseColor"), Color);
+                    MID->SetVectorParameterValue(TEXT("Color"), Color);
+
+                    FString DaytimeTextureId;
+
+                    TSharedPtr<FJsonObject> MaterialObject =
+                        (*Materials)[MaterialIndex]->AsObject();
+
+                    if (MaterialObject->TryGetStringField(
+                        TEXT("daytimeTextureId"),
+                        DaytimeTextureId))
+                    {
+                        if (!DaytimeTextureId.IsEmpty())
+                        {
+                            TObjectPtr<UTexture2D>* ExistingTexture =
+                                CreatedTextures.Find(DaytimeTextureId);
+
+                            if (ExistingTexture && IsValid(ExistingTexture->Get()))
+                            {
+                                MID->SetTextureParameterValue(
+                                    TextureParameterName,
+                                    ExistingTexture->Get());
+                            }
+                            else
+                            {
+                                PendingTextureMaterials.FindOrAdd(
+                                    DaytimeTextureId).Add(MID);
+                            }
+                        }
+                    }
+
+                    ProcMesh->SetMaterial(MaterialIndex, MID);
+                }
                 if (MID)
                 {
                     MID->SetVectorParameterValue(TEXT("BaseColor"), Color);
@@ -928,6 +967,7 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         NewTexture->UpdateResource();
 
         CreatedTextures.Add(TextureId, NewTexture);
+        ApplyTextureToPendingMaterials(TextureId, NewTexture);
 
         UE_LOG(
             LogTemp,
@@ -941,3 +981,40 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         return NewTexture;
     }
     
+    void AOpenBVEObjectImporter::ApplyTextureToPendingMaterials(
+        const FString& TextureId,
+        UTexture2D* Texture)
+    {
+        if (!IsValid(Texture))
+        {
+            return;
+        }
+
+        TArray<UMaterialInstanceDynamic*>* Materials =
+            PendingTextureMaterials.Find(TextureId);
+
+        if (!Materials)
+        {
+            return;
+        }
+
+        for (UMaterialInstanceDynamic* MID : *Materials)
+        {
+            if (IsValid(MID))
+            {
+                MID->SetTextureParameterValue(
+                    TextureParameterName,
+                    Texture);
+            }
+        }
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE Materials] Applied texture %s to %d materials."),
+            *TextureId,
+            Materials->Num()
+        );
+
+        PendingTextureMaterials.Remove(TextureId);
+    }

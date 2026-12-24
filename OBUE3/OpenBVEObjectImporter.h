@@ -6,6 +6,8 @@
 
 class AOpenBVEIpcActor;
 class UProceduralMeshComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 
 /**
  * Builds static OpenBVE track objects from the snapshot supplied by AOpenBVEIpcActor.
@@ -48,6 +50,12 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
     int32 ImportedMeshCount = 0;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> TexturedMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    FName TextureParameterName = TEXT("OpenBVETexture");
+
 protected:
     virtual void BeginPlay() override;
 
@@ -85,4 +93,9 @@ private:
 
     FVector ConvertOpenBVEPosition(const FVector& Value) const;
     FVector ConvertOpenBVENormal(const FVector& Value) const;
+    TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingTextureMaterials;
+
+    void ApplyTextureToPendingMaterials(
+        const FString& TextureId,
+        UTexture2D* Texture);
 };
