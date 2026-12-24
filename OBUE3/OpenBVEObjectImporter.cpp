@@ -602,11 +602,17 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                 const bool bIsAdditive =
                     static_cast<int32>(BlendModeValue) == 1;
 
+                const bool bHasMaterialAlpha = Color.A < 0.999f;
+
                 UMaterialInterface* ParentMaterial = nullptr;
 
                 if (bIsAdditive && IsValid(AdditiveMaterialTemplate))
                 {
                     ParentMaterial = AdditiveMaterialTemplate.Get();
+                }
+                else if (bHasMaterialAlpha && IsValid(TranslucentMaterialTemplate))
+                {
+                    ParentMaterial = TranslucentMaterialTemplate.Get();
                 }
                 else if (IsValid(TexturedMaterialTemplate))
                 {
@@ -624,7 +630,9 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                 {
                     MID->SetVectorParameterValue(TEXT("BaseColor"), Color);
                     MID->SetVectorParameterValue(TEXT("Color"), Color);
-
+                    MID->SetScalarParameterValue(
+                        TEXT("Opacity"),
+                        Color.A);
                     FString DaytimeTextureId;
 
 
