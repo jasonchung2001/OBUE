@@ -589,10 +589,33 @@ void AOpenBVEObjectImporter::ImportSnapshot()
             {
                 const FLinearColor Color =
                     ReadMaterialColor((*Materials)[MaterialIndex]->AsObject());
-                UMaterialInterface* ParentMaterial =
-                    IsValid(TexturedMaterialTemplate)
-                    ? TexturedMaterialTemplate.Get()
-                    : UMaterial::GetDefaultMaterial(MD_Surface);
+
+                TSharedPtr<FJsonObject> MaterialObject =
+                    (*Materials)[MaterialIndex]->AsObject();
+
+                double BlendModeValue = 0.0;
+
+                MaterialObject->TryGetNumberField(
+                    TEXT("blendMode"),
+                    BlendModeValue);
+
+                const bool bIsAdditive =
+                    static_cast<int32>(BlendModeValue) == 1;
+
+                UMaterialInterface* ParentMaterial = nullptr;
+
+                if (bIsAdditive && IsValid(AdditiveMaterialTemplate))
+                {
+                    ParentMaterial = AdditiveMaterialTemplate.Get();
+                }
+                else if (IsValid(TexturedMaterialTemplate))
+                {
+                    ParentMaterial = TexturedMaterialTemplate.Get();
+                }
+                else
+                {
+                    ParentMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
+                }
 
                 UMaterialInstanceDynamic* MID =
                     UMaterialInstanceDynamic::Create(ParentMaterial, this);
@@ -604,8 +627,6 @@ void AOpenBVEObjectImporter::ImportSnapshot()
 
                     FString DaytimeTextureId;
 
-                    TSharedPtr<FJsonObject> MaterialObject =
-                        (*Materials)[MaterialIndex]->AsObject();
 
                     TArray<double> EmissiveValues;
 
@@ -630,7 +651,6 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                         );
                     }
                     double FlagsValue = 0.0;
-                    double BlendModeValue = 0.0;
 
                     MaterialObject->TryGetNumberField(
                         TEXT("flags"),
@@ -639,7 +659,27 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                     MaterialObject->TryGetNumberField(
                         TEXT("blendMode"),
                         BlendModeValue);
+                    // OpenBVE MaterialFlags::Emissive = 1
+                    const bool bIsEmissive =
+                        (static_cast<int32>(FlagsValue) & 1) != 0;
 
+                    FLinearColor EmissiveColor = FLinearColor::Black;
+
+                    if (bIsEmissive &&
+                        bHasEmissiveColor &&
+                        EmissiveValues.Num() >= 3)
+                    {
+                        EmissiveColor = FLinearColor(
+                            EmissiveValues[0] / 255.0,
+                            EmissiveValues[1] / 255.0,
+                            EmissiveValues[2] / 255.0,
+                            1.0
+                        );
+                    }
+
+                    MID->SetVectorParameterValue(
+                        TEXT("EmissiveColor"),
+                        EmissiveColor);
                     UE_LOG(
                         LogTemp,
                         Display,

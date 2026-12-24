@@ -54,6 +54,9 @@ public:
     TObjectPtr<UMaterialInterface> TexturedMaterialTemplate = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> AdditiveMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
     FName TextureParameterName = TEXT("OpenBVETexture");
 
 protected:
