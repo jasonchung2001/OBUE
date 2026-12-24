@@ -1,0 +1,937 @@
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Pipes;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+using System.Threading;
+using OpenBveApi.Objects;
+using OpenBveApi.Interface;
+using static OpenBve.TrainManager;
+using static OpenBve.TrainManager.PlayerTrainState;
+
+namespace OpenBve
+{
+	internal static class ExternalIpcServer
+	{
+
+		private static readonly object StateLock = new object();
+
+		private static TrainManager.PlayerTrainState latestTrainState;
+		private static CameraWorldState latestCameraState;
+
+		public static void RefreshTrainState()
+		{
+			TrainManager.PlayerTrainState state = null;
+
+			if (Program.TrainManager != null)
+			{
+				state = Program.TrainManager.GetPlayerTrainState();
+			}
+
+			lock (StateLock)
+			{
+				latestTrainState = state;
+			}
+		}
+		public static void RefreshCameraState()
+		{
+			if (Program.Renderer == null)
+			{
+				return;
+			}
+
+			var camera = Program.Renderer.Camera;
+
+			CameraWorldState state = new CameraWorldState
+			{
+				X = camera.AbsolutePosition.X,
+				Y = camera.AbsolutePosition.Y,
+				Z = camera.AbsolutePosition.Z,
+
+				DirectionX = camera.AbsoluteDirection.X,
+				DirectionY = camera.AbsoluteDirection.Y,
+				DirectionZ = camera.AbsoluteDirection.Z,
+
+				UpX = camera.AbsoluteUp.X,
+				UpY = camera.AbsoluteUp.Y,
+				UpZ = camera.AbsoluteUp.Z,
+
+				SideX = camera.AbsoluteSide.X,
+				SideY = camera.AbsoluteSide.Y,
+				SideZ = camera.AbsoluteSide.Z,
+
+				VerticalViewingAngle = camera.VerticalViewingAngle,
+				HorizontalViewingAngle = camera.HorizontalViewingAngle
+			};
+
+			lock (StateLock)
+			{
+				latestCameraState = state;
+			}
+		}
+
+		private const string PipeName = "OpenBVE.Simulation";
+
+		private static Thread serverThread;
+		private static volatile bool running;
+		private static readonly object PipeLock = new object();
+		private static NamedPipeServerStream currentPipe;
+
+
+		[DataContract]
+		private class IpcRequest
+		{
+			[DataMember(Name = "type")]
+			public string Type
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "command")]
+			public string Command
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "pressed")]
+			public bool Pressed
+			{
+				get; set;
+			}
+
+			}
+		[DataContract]
+		private class CameraWorldState
+		{
+			[DataMember(Name = "x")]
+			public double X
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "y")]
+			public double Y
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "z")]
+			public double Z
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "directionX")]
+			public double DirectionX
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "directionY")]
+			public double DirectionY
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "directionZ")]
+			public double DirectionZ
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "upX")]
+			public double UpX
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "upY")]
+			public double UpY
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "upZ")]
+			public double UpZ
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "sideX")]
+			public double SideX
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "sideY")]
+			public double SideY
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "sideZ")]
+			public double SideZ
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "verticalViewingAngle")]
+			public double VerticalViewingAngle
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "horizontalViewingAngle")]
+			public double HorizontalViewingAngle
+			{
+				get; set;
+			}
+		}
+
+		[DataContract]
+		private class StaticObjectSnapshot
+		{
+			[DataMember(Name = "type")]
+		public string Type
+		{
+			get; set;
+		}
+			[DataMember(Name = "status")]
+		public string Status
+		{
+			get; set;
+		}
+			[DataMember(Name = "meshDefinitions")]
+		public List<StaticMeshData> MeshDefinitions
+		{
+			get; set;
+		}
+			[DataMember(Name = "instances")]
+		public List<StaticObjectInstanceData> Instances
+		{
+			get; set;
+		}
+		}
+
+		[DataContract]
+		private class StaticMeshData
+		{
+			[DataMember(Name = "meshId")]
+	public int MeshId
+	{
+		get; set;
+	}
+			[DataMember(Name = "vertices")]
+	public List<double[]> Vertices
+	{
+		get; set;
+	}
+			[DataMember(Name = "faces")]
+	public List<StaticFaceData> Faces
+	{
+		get; set;
+	}
+			[DataMember(Name = "materials")]
+	public List<StaticMaterialData> Materials
+	{
+		get; set;
+	}
+		}
+
+ [DataContract]
+       private class StaticFaceData
+       {
+	 [DataMember(Name = "materialIndex")] public int MaterialIndex
+{
+	get; set;
+}
+ [DataMember(Name = "flags")] public int Flags
+{
+	get; set;
+}
+ [DataMember(Name = "vertices")] public List<StaticFaceVertexData> Vertices
+{
+	get; set;
+}
+       }
+
+ [DataContract]
+       private class StaticFaceVertexData
+       {
+ [DataMember(Name = "index")] public int Index
+{
+	get; set;
+}
+ [DataMember(Name = "normal")] public double[] Normal
+{
+	get; set;
+}
+       }
+
+ [DataContract]
+       private class StaticMaterialData
+       {
+	 [DataMember(Name = "color")] public int[] Color
+{
+	get; set;
+}
+ [DataMember(Name = "flags")] public int Flags
+{
+	get; set;
+}
+ [DataMember(Name = "blendMode")] public int BlendMode
+{
+	get; set;
+}
+ [DataMember(Name = "hasDaytimeTexture")] public bool HasDaytimeTexture
+{
+	get; set;
+}
+ [DataMember(Name = "hasNighttimeTexture")] public bool HasNighttimeTexture
+{
+	get; set;
+}
+ [DataMember(Name = "hasLightMapTexture")] public bool HasLightMapTexture
+{
+	get; set;
+}
+       }
+
+ [DataContract]
+       private class StaticObjectInstanceData
+       {
+	 [DataMember(Name = "instanceId")] public int InstanceId
+{
+	get; set;
+}
+ [DataMember(Name = "meshId")] public int MeshId
+{
+	get; set;
+}
+ [DataMember(Name = "worldPosition")] public double[] WorldPosition
+{
+	get; set;
+}
+ [DataMember(Name = "modelMatrix")] public double[] ModelMatrix
+{
+	get; set;
+}
+ [DataMember(Name = "startingDistance")] public double StartingDistance
+{
+	get; set;
+}
+ [DataMember(Name = "endingDistance")] public double EndingDistance
+{
+	get; set;
+}
+ [DataMember(Name = "daytimeNighttimeBlend")] public int DaytimeNighttimeBlend
+{
+	get; set;
+}
+ [DataMember(Name = "disableShadowCasting")] public bool DisableShadowCasting
+{
+	get; set;
+}
+       }
+
+		[DataContract]
+		private class IpcResponse
+		{
+
+			[DataMember(Name = "type")]
+			public string Type
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "status")]
+			public string Status
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "message")]
+			public string Message
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "speed")]
+			public double Speed
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "powerNotch")]
+			public int PowerNotch
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "brakeNotch")]
+			public int BrakeNotch
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "powerMaximum")]
+			public int PowerMaximum
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "brakeMaximum")]
+			public int BrakeMaximum
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "emergencyBrake")]
+			public bool EmergencyBrake
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "carCount")]
+			public int CarCount
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "reverserPosition")]
+			public int ReverserPosition
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "trainLength")]
+			public double TrainLength
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "speedKmh")]
+			public double SpeedKmh
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "trackPositionMeters")]
+			public double trackPositionMeters
+			{
+				get; set;
+			}
+			[DataMember(Name = "trackIndex")]
+			public int TrackIndex
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "worldX")]
+			public double WorldX
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "worldY")]
+			public double WorldY
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "worldZ")]
+			public double WorldZ
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "directionX")]
+			public double DirectionX
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "directionY")]
+			public double DirectionY
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "directionZ")]
+			public double DirectionZ
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "upX")]
+			public double UpX
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "upY")]
+			public double UpY
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "upZ")]
+			public double UpZ
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "cars")]
+			public List<CarWorldState> Cars
+			{
+				get; set;
+			}
+			[DataMember(Name = "camera")]
+			public CameraWorldState Camera
+			{
+				get; set;
+			}
+			[DataMember(Name = "staticObjects")]
+			public StaticObjectSnapshot StaticObjects
+			{
+				get; set;
+			}
+
+		}
+
+		public static void Start()
+		{
+			if (running)
+			{
+				return;
+			}
+
+			running = true;
+
+			serverThread = new Thread(ServerLoop);
+			serverThread.IsBackground = true;
+			serverThread.Name = "OpenBVE IPC Server";
+			serverThread.Start();
+		}
+
+		public static void Stop()
+		{
+			running = false;
+
+			lock (PipeLock)
+			{
+				if (currentPipe != null)
+				{
+					currentPipe.Dispose();
+					currentPipe = null;
+				}
+			}
+
+			if (serverThread != null && serverThread.IsAlive)
+			{
+				serverThread.Join(1000);
+			}
+		}
+
+		private static void ServerLoop()
+		{
+			while (running)
+			{
+				NamedPipeServerStream pipe = null;
+
+				try
+				{
+					pipe = new NamedPipeServerStream(
+						PipeName,
+						PipeDirection.InOut,
+						1,
+						PipeTransmissionMode.Byte,
+						PipeOptions.None);
+
+					lock (PipeLock)
+					{
+						currentPipe = pipe;
+					}
+
+					pipe.WaitForConnection();
+
+					if (!running)
+					{
+						break;
+					}
+
+					using (StreamReader reader =
+						new StreamReader(pipe, Encoding.UTF8, false, 1024, true))
+					using (StreamWriter writer =
+						new StreamWriter(pipe, new UTF8Encoding(false), 1024, true))
+					{
+						writer.AutoFlush = true;
+
+						string line;
+
+						while (running && pipe.IsConnected &&
+							   (line = reader.ReadLine()) != null)
+						{
+							IpcRequest request = Deserialize<IpcRequest>(line);
+							IpcResponse response = HandleRequest(request);
+
+							writer.WriteLine(Serialize(response));
+						}
+					}
+				}
+				catch (IOException)
+				{
+					// A client disconnected or the server is shutting down.
+				}
+				catch (ObjectDisposedException)
+				{
+					// Expected when Stop() interrupts a pending connection.
+				}
+				catch (Exception ex)
+				{
+					System.Diagnostics.Debug.WriteLine(
+						"OpenBVE IPC error: " + ex);
+				}
+				finally
+				{
+					lock (PipeLock)
+					{
+						if (ReferenceEquals(currentPipe, pipe))
+						{
+							currentPipe = null;
+						}
+					}
+
+					if (pipe != null)
+					{
+						pipe.Dispose();
+					}
+				}
+			}
+		}
+
+
+		private static IpcResponse HandleRequest(IpcRequest request)
+		{
+			if (request == null || string.IsNullOrEmpty(request.Type))
+			{
+				return new IpcResponse
+				{
+					Type = "error",
+					Status = "error",
+					Message = "Invalid request"
+				};
+			}
+
+			if (request.Type == "ping")
+			{
+				return new IpcResponse
+				{
+					Type = "pong",
+					Status = "ok",
+					Message = "OpenBVE IPC server is running"
+				};
+			}
+
+			if (request.Type == "getTrainState")
+			{
+				TrainManager.PlayerTrainState state;
+				CameraWorldState cameraState;
+
+				lock (StateLock)
+				{
+					state = latestTrainState;
+					cameraState = latestCameraState;
+				}
+
+				if (state == null)
+				{
+					return new IpcResponse
+					{
+						Type = "trainState",
+						Status = "unavailable",
+						Message = "No player train is currently available"
+					};
+				}
+
+				return new IpcResponse
+				{
+					Type = "trainState",
+					Status = "ok",
+					Speed = state.Speed,
+					PowerNotch = state.PowerNotch,
+					BrakeNotch = state.BrakeNotch,
+					PowerMaximum = state.PowerMaximum,
+					BrakeMaximum = state.BrakeMaximum,
+					EmergencyBrake = state.EmergencyBrake,
+					CarCount = state.CarCount,
+					ReverserPosition = state.ReverserPosition,
+					SpeedKmh = state.SpeedKmh,
+					TrainLength = state.TrainLength,
+					trackPositionMeters = state.TrackPositionMeters,
+					TrackIndex = state.TrackIndex,
+
+					WorldX = state.WorldX,
+					WorldY = state.WorldY,
+					WorldZ = state.WorldZ,
+
+					DirectionX = state.DirectionX,
+					DirectionY = state.DirectionY,
+					DirectionZ = state.DirectionZ,
+
+					UpX = state.UpX,
+					UpY = state.UpY,
+					UpZ = state.UpZ,
+
+					Cars = state.Cars ?? new List<CarWorldState>(),
+					Camera = cameraState,
+				};
+			}
+
+			if (request.Type == "getStaticObjectSnapshot")
+				           {
+				               return new IpcResponse
+				               {
+					Type = "staticObjectSnapshot",
+Status = Program.Renderer == null ? "unavailable" : "ok",
+StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
+               }
+				;
+				           }
+			if (request.Type == "control")
+			{
+				Translations.Command command;
+
+				if (!TryParseControlCommand(request.Command, out command))
+				{
+					return new IpcResponse
+					{
+						Type = "error",
+						Status = "error",
+						Message = "Unsupported control command: [" +
+	(request.Command ?? "<null>") + "]"
+					};
+				}
+
+				ExternalControlQueue.Enqueue(command, request.Pressed);
+
+				return new IpcResponse
+				{
+					Type = "control",
+					Status = "queued",
+					Message = request.Command +
+						(request.Pressed ? " pressed" : " released")
+				};
+			}
+
+
+			return new IpcResponse
+			{
+				Type = "error",
+				Status = "error",
+				Message = "Unknown request type"
+			};
+		}
+
+
+		
+		private static StaticObjectSnapshot BuildStaticObjectSnapshot()
+		{
+			var result = new StaticObjectSnapshot
+           {
+				Type = "staticObjectSnapshot",
+				Status = "ok",
+				MeshDefinitions = new List<StaticMeshData>(),
+				Instances = new List<StaticObjectInstanceData>()
+			};
+
+			// A mesh definition is emitted once; each world placement references its meshId.
+			var meshIds = new Dictionary<StaticObject, int>();
+			var states = Program.Renderer.StaticObjectStates;
+			for (int i = 0; i<states.Count; i++)
+			{
+				ObjectState state = states[i];
+				if (state == null || state.Prototype == null || state.Prototype.Mesh == null)
+				{
+					continue;
+				}
+
+StaticObject prototype = state.Prototype;
+int meshId;
+               if (!meshIds.TryGetValue(prototype, out meshId))
+	               {
+	meshId = meshIds.Count;
+	meshIds.Add(prototype, meshId);
+	var mesh = prototype.Mesh;
+	var meshData = new StaticMeshData
+	                   {
+		MeshId = meshId,
+Vertices = new List<double[]>(),
+Faces = new List<StaticFaceData>(),
+Materials = new List<StaticMaterialData>()
+                   }
+	;
+	
+	                  foreach (var vertex in mesh.Vertices)
+		                   {
+		meshData.Vertices.Add(new[] {
+                           vertex.Coordinates.X, vertex.Coordinates.Y, vertex.Coordinates.Z,
+                           (double)vertex.TextureCoordinates.X, (double)vertex.TextureCoordinates.Y
+                       });
+		                   }
+	
+	                   foreach (var face in mesh.Faces)
+		                   {
+		var faceData = new StaticFaceData
+		                       {
+			MaterialIndex = face.Material,
+Flags = (int)face.Flags,
+Vertices = new List<StaticFaceVertexData>()
+                       }
+		;
+		                       foreach (var faceVertex in face.Vertices)
+			                       {
+			faceData.Vertices.Add(new StaticFaceVertexData
+			                           {
+				Index = faceVertex.Index,
+Normal = new[] { faceVertex.Normal.X, faceVertex.Normal.Y, faceVertex.Normal.Z }
+                           });
+			                       }
+		meshData.Faces.Add(faceData);
+		                   }
+	
+	                   foreach (var material in mesh.Materials)
+		                   {
+		meshData.Materials.Add(new StaticMaterialData
+		                       {
+			Color = new[] { (int)material.Color.R, (int)material.Color.G, (int)material.Color.B, (int)material.Color.A },
+Flags = (int)material.Flags,
+BlendMode = (int)material.BlendMode,
+HasDaytimeTexture = material.DaytimeTexture != null,
+HasNighttimeTexture = material.NighttimeTexture != null,
+HasLightMapTexture = material.LightMapTexture != null
+                       });
+		                   }
+	result.MeshDefinitions.Add(meshData);
+	               }
+
+var matrix = state.ModelMatrix;
+result.Instances.Add(new StaticObjectInstanceData
+               {
+	InstanceId = i,
+MeshId = meshId,
+WorldPosition = new[] { state.WorldPosition.X, state.WorldPosition.Y, state.WorldPosition.Z },
+ModelMatrix = new[] {
+                       matrix.Row0.X, matrix.Row0.Y, matrix.Row0.Z, matrix.Row0.W,
+                       matrix.Row1.X, matrix.Row1.Y, matrix.Row1.Z, matrix.Row1.W,
+                       matrix.Row2.X, matrix.Row2.Y, matrix.Row2.Z, matrix.Row2.W,
+                       matrix.Row3.X, matrix.Row3.Y, matrix.Row3.Z, matrix.Row3.W
+                   },
+StartingDistance = state.StartingDistance,
+EndingDistance = state.EndingDistance,
+DaytimeNighttimeBlend = state.DaytimeNighttimeBlend,
+DisableShadowCasting = state.DisableShadowCasting
+               });
+           }
+
+           return result;
+       }
+
+		private static T Deserialize<T>(string json)
+		{
+			DataContractJsonSerializer serializer =
+				new DataContractJsonSerializer(typeof(T));
+
+			using (MemoryStream stream =
+				new MemoryStream(Encoding.UTF8.GetBytes(json)))
+			{
+				return (T)serializer.ReadObject(stream);
+			}
+		}
+
+		private static string Serialize<T>(T value)
+		{
+			DataContractJsonSerializer serializer =
+				new DataContractJsonSerializer(typeof(T));
+
+			using (MemoryStream stream = new MemoryStream())
+			{
+				serializer.WriteObject(stream, value);
+				return Encoding.UTF8.GetString(stream.ToArray());
+			}
+		}
+
+
+
+		private static bool TryParseControlCommand(
+			string name,
+			out Translations.Command command)
+		{
+			Console.WriteLine(
+				"[IPC] Received control command: [" + name + "]");
+
+			switch (name)
+			{
+				case "PowerIncrease":
+					command = Translations.Command.PowerIncrease;
+					return true;
+
+				case "PowerDecrease":
+					command = Translations.Command.PowerDecrease;
+					return true;
+
+				case "BrakeIncrease":
+					command = Translations.Command.BrakeIncrease;
+					return true;
+
+				case "BrakeDecrease":
+					command = Translations.Command.BrakeDecrease;
+					return true;
+
+				case "BrakeEmergency":
+					command = Translations.Command.BrakeEmergency;
+					return true;
+
+				case "ReverserForward":
+					command = Translations.Command.ReverserForward;
+					return true;
+
+				case "ReverserBackward":
+					command = Translations.Command.ReverserBackward;
+					return true;
+
+				case "SinglePower":
+					command = Translations.Command.SinglePower;
+					return true;
+
+				case "SingleNeutral":
+					command = Translations.Command.SingleNeutral;
+					return true;
+
+				case "SingleBrake":
+					command = Translations.Command.SingleBrake;
+					return true;
+
+				case "SingleEmergency":
+					command = Translations.Command.SingleEmergency;
+					return true;
+
+				default:
+					command = Translations.Command.None;
+
+					Console.WriteLine(
+						"[IPC] Unsupported command reached parser: [" +
+						name + "]");
+
+					return false;
+			}
+		}
+
+
+
+
+	}
+}
