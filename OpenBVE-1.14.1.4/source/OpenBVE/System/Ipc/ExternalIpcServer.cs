@@ -822,8 +822,7 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 
 			if (request.Type == "getTexture")
 			{
-				TextureExportData texture =
-					GetExportedTexture(request.TextureId);
+				TextureExportData texture = GetExportedTexture(request.TextureId);
 
 				if (texture == null)
 				{
@@ -900,7 +899,11 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 			{
 				int width = (int)texture.Size.X;
 				int height = (int)texture.Size.Y;
-
+				Console.WriteLine(
+	"[TEXTURE EXPORT] Size: " +
+	width + "x" + height +
+	" | Frame: " + texture.CurrentFrame +
+	" | Total frames: " + texture.TotalFrames);
 				if (width <= 0 || height <= 0)
 				{
 					return null;
@@ -990,8 +993,8 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 			}
 			catch (Exception ex)
 			{
-				System.Diagnostics.Debug.WriteLine(
-					"OpenBVE texture export failed: " + ex.Message);
+				Console.WriteLine(
+					"[TEXTURE EXPORT ERROR] " + ex.ToString());
 
 				return null;
 			}
