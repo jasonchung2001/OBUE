@@ -54,6 +54,24 @@ protected:
 private:
     bool bHasImportedSnapshot = false;
 
+    struct FOpenBVETexturePixels
+    {
+        int32 Width = 0;
+        int32 Height = 0;
+
+        TArray<uint8> RGBA;
+
+        int32 CurrentFrame = 0;
+        int32 TotalFrames = 1;
+        double FrameInterval = 0.0;
+    };
+
+    TMap<FString, FOpenBVETexturePixels> DecodedTextures;
+
+    TSet<FString> RequestedTextureIds;
+
+    bool ParseTextureResponse(const FString& ResponseText);
+
     UPROPERTY(Transient)
     TArray<TObjectPtr<UProceduralMeshComponent>> ImportedComponents;
 

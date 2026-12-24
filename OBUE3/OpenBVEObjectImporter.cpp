@@ -8,6 +8,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Components/SceneComponent.h"
+#include "Misc/Base64.h"
 
 namespace
 {
@@ -158,6 +159,18 @@ void AOpenBVEObjectImporter::BeginPlay()
 void AOpenBVEObjectImporter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+    // Process texture responses received by the IPC worker.
+// This runs on the Unreal game thread.
+
+    if (IsValid(IpcActor))
+    {
+        FString TextureResponse;
+
+        while (IpcActor->DequeueTextureResponse(TextureResponse))
+        {
+            ParseTextureResponse(TextureResponse);
+        }
+    }
 
     if (bImportAutomatically && !bHasImportedSnapshot &&
         IsValid(IpcActor) && IpcActor->StaticObjectSnapshotReceived)
@@ -252,6 +265,72 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         if (Mesh.IsValid() && Mesh->TryGetNumberField(TEXT("meshId"), MeshIdNumber))
         {
             MeshesById.Add(static_cast<int32>(MeshIdNumber), Mesh);
+        }
+    }
+
+    // ============================================================
+// Request all unique textures referenced by mesh materials.
+// ============================================================
+
+    if (IsValid(IpcActor))
+    {
+        for (const TPair<int32, TSharedPtr<FJsonObject>>& MeshPair : MeshesById)
+        {
+            const TSharedPtr<FJsonObject>& Mesh = MeshPair.Value;
+
+            const TArray<TSharedPtr<FJsonValue>>* Materials =
+                GetArrayField(Mesh, TEXT("materials"));
+
+            if (!Materials)
+            {
+                continue;
+            }
+
+            for (const TSharedPtr<FJsonValue>& MaterialValue : *Materials)
+            {
+                if (!MaterialValue.IsValid() ||
+                    MaterialValue->Type != EJson::Object)
+                {
+                    continue;
+                }
+
+                const TSharedPtr<FJsonObject> Material =
+                    MaterialValue->AsObject();
+
+                const TCHAR* TextureFields[] =
+                {
+                    TEXT("daytimeTextureId"),
+                    TEXT("nighttimeTextureId"),
+                    TEXT("lightMapTextureId")
+                };
+
+                for (const TCHAR* Field : TextureFields)
+                {
+                    FString TextureId;
+
+                    if (!Material->TryGetStringField(Field, TextureId) ||
+                        TextureId.IsEmpty())
+                    {
+                        continue;
+                    }
+
+                    if (RequestedTextureIds.Contains(TextureId))
+                    {
+                        continue;
+                    }
+
+                    RequestedTextureIds.Add(TextureId);
+
+                    IpcActor->RequestTexture(TextureId);
+
+                    UE_LOG(
+                        LogTemp,
+                        Display,
+                        TEXT("[OpenBVE Textures] Requested texture: %s"),
+                        *TextureId
+                    );
+                }
+            }
         }
     }
 
@@ -539,4 +618,197 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         TEXT("[OpenBVE Objects] Imported %d instances from %d mesh definitions."),
         ImportedInstanceCount,
         ImportedMeshCount);
-}
+   
+    }
+    bool AOpenBVEObjectImporter::ParseTextureResponse(
+        const FString& ResponseText)
+    {
+        TSharedPtr<FJsonObject> Root;
+
+        const TSharedRef<TJsonReader<>> Reader =
+            TJsonReaderFactory<>::Create(ResponseText);
+
+        if (!FJsonSerializer::Deserialize(Reader, Root) ||
+            !Root.IsValid())
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Invalid response JSON.")
+            );
+
+            return false;
+        }
+
+        FString ResponseType;
+        FString ResponseStatus;
+
+        Root->TryGetStringField(TEXT("type"), ResponseType);
+        Root->TryGetStringField(TEXT("status"), ResponseStatus);
+
+        if (ResponseType != TEXT("texture") ||
+            ResponseStatus != TEXT("ok"))
+        {
+            FString Message;
+            Root->TryGetStringField(TEXT("message"), Message);
+
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[OpenBVE Textures] Texture request unsuccessful: %s"),
+                *Message
+            );
+
+            return false;
+        }
+
+        // The host wraps texture data inside the "texture" property.
+        TSharedPtr<FJsonObject> Texture =
+            GetObjectField(Root, TEXT("texture"));
+
+        if (!Texture.IsValid())
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Response has no texture object.")
+            );
+
+            return false;
+        }
+
+        FString TextureId;
+        FString PixelFormat;
+        FString PixelsBase64;
+
+        double WidthNumber = 0.0;
+        double HeightNumber = 0.0;
+        double CurrentFrameNumber = 0.0;
+        double TotalFramesNumber = 1.0;
+        double FrameIntervalNumber = 0.0;
+
+        if (!Texture->TryGetStringField(TEXT("textureId"), TextureId) ||
+            !Texture->TryGetNumberField(TEXT("width"), WidthNumber) ||
+            !Texture->TryGetNumberField(TEXT("height"), HeightNumber) ||
+            !Texture->TryGetStringField(TEXT("pixelFormat"), PixelFormat) ||
+            !Texture->TryGetStringField(TEXT("pixels"), PixelsBase64))
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Missing required texture fields.")
+            );
+
+            return false;
+        }
+
+        Texture->TryGetNumberField(TEXT("currentFrame"), CurrentFrameNumber);
+        Texture->TryGetNumberField(TEXT("totalFrames"), TotalFramesNumber);
+        Texture->TryGetNumberField(TEXT("frameInterval"), FrameIntervalNumber);
+
+        if (TextureId.IsEmpty() ||
+            WidthNumber <= 0.0 ||
+            HeightNumber <= 0.0 ||
+            WidthNumber > MAX_int32 ||
+            HeightNumber > MAX_int32)
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Invalid texture dimensions or ID.")
+            );
+
+            return false;
+        }
+
+        if (PixelFormat != TEXT("RGBA32"))
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Unsupported pixel format: %s"),
+                *PixelFormat
+            );
+
+            return false;
+        }
+
+        const int32 Width = static_cast<int32>(WidthNumber);
+        const int32 Height = static_cast<int32>(HeightNumber);
+
+        const int64 ExpectedBytes =
+            static_cast<int64>(Width) *
+            static_cast<int64>(Height) * 4;
+
+        if (ExpectedBytes <= 0 ||
+            ExpectedBytes > MAX_int32)
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Texture dimensions exceed supported size.")
+            );
+
+            return false;
+        }
+
+        TArray<uint8> DecodedPixels;
+
+        if (!FBase64::Decode(PixelsBase64, DecodedPixels))
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Base64 decoding failed: %s"),
+                *TextureId
+            );
+
+            return false;
+        }
+
+        if (DecodedPixels.Num() != ExpectedBytes)
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Pixel byte count mismatch for %s. Expected %lld, received %d."),
+                *TextureId,
+                static_cast<long long>(ExpectedBytes),
+                DecodedPixels.Num()
+            );
+
+            return false;
+        }
+
+        FOpenBVETexturePixels TextureData;
+
+        TextureData.Width = Width;
+        TextureData.Height = Height;
+        TextureData.RGBA = MoveTemp(DecodedPixels);
+
+        TextureData.CurrentFrame =
+            static_cast<int32>(CurrentFrameNumber);
+
+        TextureData.TotalFrames =
+            FMath::Max(1, static_cast<int32>(TotalFramesNumber));
+
+        TextureData.FrameInterval = FrameIntervalNumber;
+
+        DecodedTextures.Add(TextureId, MoveTemp(TextureData));
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT(
+                "[OpenBVE Textures] Decoded %s: "
+                "%dx%d, %d RGBA bytes."
+            ),
+            *TextureId,
+            Width,
+            Height,
+            static_cast<int32>(ExpectedBytes)
+        );
+
+        return true;
+    }
+    
