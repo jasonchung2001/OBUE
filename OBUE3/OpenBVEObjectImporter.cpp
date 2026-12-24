@@ -297,7 +297,15 @@ void AOpenBVEObjectImporter::ImportSnapshot()
 
                 const TSharedPtr<FJsonObject> Material =
                     MaterialValue->AsObject();
-
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("[OpenBVE Material Debug] Fields: %d | Day: %s | Night: %s | LightMap: %s"),
+                    Material->Values.Num(),
+                    *Material->GetStringField(TEXT("daytimeTextureId")),
+                    *Material->GetStringField(TEXT("nighttimeTextureId")),
+                    *Material->GetStringField(TEXT("lightMapTextureId"))
+                );
                 const TCHAR* TextureFields[] =
                 {
                     TEXT("daytimeTextureId"),
