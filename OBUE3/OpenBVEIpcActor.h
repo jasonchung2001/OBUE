@@ -191,6 +191,11 @@ public:
         int32 NewReverser
     );
 
+    UFUNCTION(BlueprintCallable, Category = "OpenBVE|Textures")
+    void RequestTexture(const FString& TextureId);
+
+    bool DequeueTextureResponse(FString& OutResponse);
+
 protected:
 
     virtual void BeginPlay() override;

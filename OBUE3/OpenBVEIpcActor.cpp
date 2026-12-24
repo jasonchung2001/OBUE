@@ -165,6 +165,48 @@ public:
                 break;
             }
 
+            // Process queued texture requests.
+
+            FString TextureRequest;
+
+            while (TextureRequestQueue.Dequeue(TextureRequest))
+            {
+                FTCHARToUTF8 Converted(*TextureRequest);
+
+                FString TextureResponse;
+
+                if (SendRequest(
+                    Converted.Get(),
+                    TextureResponse))
+                {
+                    TextureResponseQueue.Enqueue(TextureResponse);
+
+                    UE_LOG(
+                        LogTemp,
+                        Display,
+                        TEXT("[OpenBVE IPC] Texture response received (%d characters)."),
+                        TextureResponse.Len()
+                    );
+                }
+                else
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Error,
+                        TEXT("[OpenBVE IPC] Texture request failed.")
+                    );
+
+                    bStopRequested = true;
+                    break;
+                }
+            }
+
+            if (bStopRequested)
+            {
+                break;
+            }
+
+
             // Poll simulation state.
 
             FString StateResponse;
@@ -204,6 +246,20 @@ public:
         bStopRequested = true;
     }
 
+    void QueueGetTexture(const FString& TextureId)
+    {
+        if (TextureId.IsEmpty())
+        {
+            return;
+        }
+
+        FString Request = FString::Printf(
+            TEXT("{\"type\":\"getTexture\",\"textureId\":\"%s\"}\n"),
+            *TextureId
+        );
+
+        TextureRequestQueue.Enqueue(Request);
+    }
     void QueueSetHandles(
         int32 Power,
         int32 Brake,
@@ -235,6 +291,11 @@ public:
         return StaticObjectSnapshotQueue.Dequeue(OutResponse);
     }
 
+    bool DequeueTextureResponse(FString& OutResponse)
+    {
+        return TextureResponseQueue.Dequeue(OutResponse);
+    }
+
 private:
 
     FThreadSafeBool bStopRequested = false;
@@ -244,6 +305,10 @@ private:
     TQueue<FString, EQueueMode::Mpsc> ResponseQueue;
 
     TQueue<FString, EQueueMode::Mpsc> StaticObjectSnapshotQueue;
+
+    TQueue<FString, EQueueMode::Mpsc> TextureRequestQueue;
+
+    TQueue<FString, EQueueMode::Mpsc> TextureResponseQueue;
 
 #if PLATFORM_WINDOWS
 
@@ -470,6 +535,32 @@ void AOpenBVEIpcActor::SetTrainHandles(
     );
 }
 
+
+void AOpenBVEIpcActor::RequestTexture(const FString& TextureId)
+{
+    if (Worker == nullptr)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE IPC] Cannot request texture: worker unavailable.")
+        );
+
+        return;
+    }
+
+    Worker->QueueGetTexture(TextureId);
+}
+
+bool AOpenBVEIpcActor::DequeueTextureResponse(FString& OutResponse)
+{
+    if (Worker == nullptr)
+    {
+        return false;
+    }
+
+    return Worker->DequeueTextureResponse(OutResponse);
+}
 // ============================================================
 // Worker management
 // ============================================================
