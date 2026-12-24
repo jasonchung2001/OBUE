@@ -68,6 +68,14 @@ private:
 
     TMap<FString, FOpenBVETexturePixels> DecodedTextures;
 
+    // Unreal textures created from the decoded OpenBVE RGBA data.
+    UPROPERTY(Transient)
+    TMap<FString, TObjectPtr<UTexture2D>> CreatedTextures;
+
+    UTexture2D* CreateTextureFromPixels(
+        const FString& TextureId,
+        const FOpenBVETexturePixels& Pixels);
+
     TSet<FString> RequestedTextureIds;
 
     bool ParseTextureResponse(const FString& ResponseText);

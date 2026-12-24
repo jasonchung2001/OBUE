@@ -9,6 +9,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Components/SceneComponent.h"
 #include "Misc/Base64.h"
+#include "Engine/Texture2D.h"
 
 namespace
 {
@@ -796,6 +797,14 @@ void AOpenBVEObjectImporter::ImportSnapshot()
 
         DecodedTextures.Add(TextureId, MoveTemp(TextureData));
 
+        const FOpenBVETexturePixels* StoredPixels =
+            DecodedTextures.Find(TextureId);
+
+        if (StoredPixels)
+        {
+            CreateTextureFromPixels(TextureId, *StoredPixels);
+        }
+
         UE_LOG(
             LogTemp,
             Display,
@@ -810,5 +819,125 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         );
 
         return true;
+    }
+
+    UTexture2D* AOpenBVEObjectImporter::CreateTextureFromPixels(
+        const FString& TextureId,
+        const FOpenBVETexturePixels& Pixels)
+    {
+        if (TextureId.IsEmpty() ||
+            Pixels.Width <= 0 ||
+            Pixels.Height <= 0)
+        {
+            return nullptr;
+        }
+
+        const int64 ExpectedBytes =
+            static_cast<int64>(Pixels.Width) *
+            static_cast<int64>(Pixels.Height) * 4;
+
+        if (ExpectedBytes <= 0 ||
+            ExpectedBytes > MAX_int32 ||
+            Pixels.RGBA.Num() != static_cast<int32>(ExpectedBytes))
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Invalid pixel data: %s"),
+                *TextureId
+            );
+
+            return nullptr;
+        }
+
+        // Reuse an existing Unreal texture if available.
+        if (TObjectPtr<UTexture2D>* Existing =
+            CreatedTextures.Find(TextureId))
+        {
+            if (IsValid(Existing->Get()))
+            {
+                return Existing->Get();
+            }
+        }
+
+        // Create a transient Unreal texture.
+        UTexture2D* NewTexture = UTexture2D::CreateTransient(
+            Pixels.Width,
+            Pixels.Height,
+            PF_R8G8B8A8
+        );
+
+        if (!NewTexture)
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Failed to create UTexture2D: %s"),
+                *TextureId
+            );
+
+            return nullptr;
+        }
+
+        NewTexture->SRGB = true;
+        NewTexture->MipGenSettings = TMGS_NoMipmaps;
+        NewTexture->NeverStream = true;
+
+        // Copy the RGBA pixel data into the texture's first mip level.
+        FTexturePlatformData* PlatformData = NewTexture->GetPlatformData();
+
+        if (!PlatformData || PlatformData->Mips.Num() == 0)
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Texture has no platform mip data: %s"),
+                *TextureId
+            );
+
+            return nullptr;
+        }
+
+        FTexture2DMipMap& Mip = PlatformData->Mips[0];
+
+        void* TextureMemory = Mip.BulkData.Lock(LOCK_READ_WRITE);
+
+        if (!TextureMemory)
+        {
+            Mip.BulkData.Unlock();
+
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Could not lock texture memory: %s"),
+                *TextureId
+            );
+
+            return nullptr;
+        }
+
+        FMemory::Memcpy(
+            TextureMemory,
+            Pixels.RGBA.GetData(),
+            static_cast<SIZE_T>(ExpectedBytes)
+        );
+
+        Mip.BulkData.Unlock();
+
+        // Upload the pixel data to the GPU.
+        NewTexture->UpdateResource();
+
+        CreatedTextures.Add(TextureId, NewTexture);
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE Textures] Created Unreal texture %s (%dx%d)."),
+            *TextureId,
+            Pixels.Width,
+            Pixels.Height
+        );
+
+        return NewTexture;
     }
     
