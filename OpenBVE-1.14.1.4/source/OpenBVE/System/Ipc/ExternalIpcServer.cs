@@ -1,4 +1,4 @@
-
+﻿
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,11 +11,14 @@ using OpenBveApi.Objects;
 using OpenBveApi.Interface;
 using static OpenBve.TrainManager;
 using static OpenBve.TrainManager.PlayerTrainState;
+using System.Security.Cryptography;
+using OpenBveApi.Textures;
 
 namespace OpenBve
 {
 	internal static class ExternalIpcServer
 	{
+
 
 		private static readonly object StateLock = new object();
 
@@ -72,7 +75,52 @@ namespace OpenBve
 				latestCameraState = state;
 			}
 		}
+		private static readonly object TextureLock = new object();
 
+		private static readonly Dictionary<string, TextureExportData>
+			ExportedTextures = new Dictionary<string, TextureExportData>();
+
+		private static readonly Dictionary<string, string>
+			TextureHashToId = new Dictionary<string, string>();
+
+		private static int NextTextureId = 0;
+
+		private class TextureExportData
+		{
+			public string TextureId
+			{
+				get; set;
+			}
+			public int Width
+			{
+				get; set;
+			}
+			public int Height
+			{
+				get; set;
+			}
+			public string PixelFormat
+			{
+				get; set;
+			}
+			public string PixelsBase64
+			{
+				get; set;
+			}
+
+			public int CurrentFrame
+			{
+				get; set;
+			}
+			public int TotalFrames
+			{
+				get; set;
+			}
+			public double FrameInterval
+			{
+				get; set;
+			}
+		}
 		private const string PipeName = "OpenBVE.Simulation";
 
 		private static Thread serverThread;
@@ -101,8 +149,13 @@ namespace OpenBve
 			{
 				get; set;
 			}
-
+			[DataMember(Name = "textureId")]
+			public string TextureId
+			{
+				get; set;
 			}
+
+		}
 		[DataContract]
 		private class CameraWorldState
 		{
@@ -298,7 +351,24 @@ namespace OpenBve
 {
 	get; set;
 }
-       }
+			[DataMember(Name = "daytimeTextureId")]
+			public string DaytimeTextureId
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "nighttimeTextureId")]
+			public string NighttimeTextureId
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "lightMapTextureId")]
+			public string LightMapTextureId
+			{
+				get; set;
+			}
+		}
 
  [DataContract]
        private class StaticObjectInstanceData
@@ -335,7 +405,8 @@ namespace OpenBve
 {
 	get; set;
 }
-       }
+			
+		}
 
 		[DataContract]
 		private class IpcResponse
@@ -499,7 +570,53 @@ namespace OpenBve
 			{
 				get; set;
 			}
+			[DataMember(Name = "textureId")]
+			public string TextureId
+			{
+				get; set;
+			}
 
+			[DataMember(Name = "width")]
+			public int Width
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "height")]
+			public int Height
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "pixelFormat")]
+			public string PixelFormat
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "pixels")]
+			public string Pixels
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "currentFrame")]
+			public int CurrentFrame
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "totalFrames")]
+			public int TotalFrames
+			{
+				get; set;
+			}
+
+			[DataMember(Name = "frameInterval")]
+			public double FrameInterval
+			{
+				get; set;
+			}
 		}
 
 		public static void Start()
@@ -701,6 +818,41 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
                }
 				;
 				           }
+
+
+			if (request.Type == "getTexture")
+			{
+				TextureExportData texture =
+					GetExportedTexture(request.TextureId);
+
+				if (texture == null)
+				{
+					return new IpcResponse
+					{
+						Type = "texture",
+						Status = "unavailable",
+						Message = "Texture ID not found: " +
+							(request.TextureId ?? "<null>"),
+						TextureId = request.TextureId
+					};
+				}
+
+				return new IpcResponse
+				{
+					Type = "texture",
+					Status = "ok",
+
+					TextureId = texture.TextureId,
+					Width = texture.Width,
+					Height = texture.Height,
+					PixelFormat = texture.PixelFormat,
+					Pixels = texture.PixelsBase64,
+
+					CurrentFrame = texture.CurrentFrame,
+					TotalFrames = texture.TotalFrames,
+					FrameInterval = texture.FrameInterval
+				};
+			}
 			if (request.Type == "control")
 			{
 				Translations.Command command;
@@ -737,9 +889,116 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 		}
 
 
-		
+		private static string RegisterTexture(Texture texture)
+		{
+			if (texture == null)
+			{
+				return null;
+			}
+
+			try
+			{
+				int width = (int)texture.Size.X;
+				int height = (int)texture.Size.Y;
+
+				if (width <= 0 || height <= 0)
+				{
+					return null;
+				}
+
+				int pixelCount = checked(width * height);
+				int rgbaLength = checked(pixelCount * 4);
+
+				byte[] rgba = new byte[rgbaLength];
+
+				int frame = Math.Max(0, texture.CurrentFrame);
+
+				for (int i = 0; i < pixelCount; i++)
+				{
+					var color = texture.GetPixel(i, frame);
+					byte alpha = texture.GetAlpha(i, frame);
+
+					int offset = i * 4;
+
+					rgba[offset] = color.R;
+					rgba[offset + 1] = color.G;
+					rgba[offset + 2] = color.B;
+					rgba[offset + 3] = alpha;
+				}
+
+				byte[] hashInput = new byte[rgba.Length + 8];
+
+				Buffer.BlockCopy(
+					BitConverter.GetBytes(width),
+					0,
+					hashInput,
+					0,
+					4);
+
+				Buffer.BlockCopy(
+					BitConverter.GetBytes(height),
+					0,
+					hashInput,
+					4,
+					4);
+
+				Buffer.BlockCopy(
+					rgba,
+					0,
+					hashInput,
+					8,
+					rgba.Length);
+
+				string hash;
+
+				using (SHA256 sha = SHA256.Create())
+				{
+					hash = Convert.ToBase64String(
+						sha.ComputeHash(hashInput));
+				}
+
+				lock (TextureLock)
+				{
+					string existingId;
+
+					if (TextureHashToId.TryGetValue(hash, out existingId))
+					{
+						return existingId;
+					}
+
+					string textureId =
+						"texture_" + NextTextureId++;
+
+					var data = new TextureExportData
+					{
+						TextureId = textureId,
+						Width = width,
+						Height = height,
+						PixelFormat = "RGBA8",
+						PixelsBase64 = Convert.ToBase64String(rgba),
+
+						CurrentFrame = frame,
+						TotalFrames = Math.Max(1, texture.TotalFrames),
+						FrameInterval = texture.FrameInterval
+					};
+
+					ExportedTextures.Add(textureId, data);
+					TextureHashToId.Add(hash, textureId);
+
+					return textureId;
+				}
+			}
+			catch (Exception ex)
+			{
+				System.Diagnostics.Debug.WriteLine(
+					"OpenBVE texture export failed: " + ex.Message);
+
+				return null;
+			}
+		}
 		private static StaticObjectSnapshot BuildStaticObjectSnapshot()
 		{
+			ResetTextureRegistry();
 			var result = new StaticObjectSnapshot
            {
 				Type = "staticObjectSnapshot",
@@ -802,19 +1061,33 @@ Normal = new[] { faceVertex.Normal.X, faceVertex.Normal.Y, faceVertex.Normal.Z }
 			                       }
 		meshData.Faces.Add(faceData);
 		                   }
-	
-	                   foreach (var material in mesh.Materials)
-		                   {
-		meshData.Materials.Add(new StaticMaterialData
-		                       {
-			Color = new[] { (int)material.Color.R, (int)material.Color.G, (int)material.Color.B, (int)material.Color.A },
-Flags = (int)material.Flags,
-BlendMode = (int)material.BlendMode,
-HasDaytimeTexture = material.DaytimeTexture != null,
-HasNighttimeTexture = material.NighttimeTexture != null,
-HasLightMapTexture = material.LightMapTexture != null
-                       });
-		                   }
+
+					foreach (var material in mesh.Materials)
+					{
+						meshData.Materials.Add(new StaticMaterialData
+						{
+							Color = new[] {
+			(int)material.Color.R,
+			(int)material.Color.G,
+			(int)material.Color.B,
+			(int)material.Color.A
+		},
+
+							Flags = (int)material.Flags,
+							BlendMode = (int)material.BlendMode,
+
+							HasDaytimeTexture = material.DaytimeTexture != null,
+							HasNighttimeTexture = material.NighttimeTexture != null,
+							HasLightMapTexture = material.LightMapTexture != null,
+
+							DaytimeTextureId = RegisterTexture(material.DaytimeTexture),
+
+							NighttimeTextureId = RegisterTexture(material.NighttimeTexture),
+
+							LightMapTextureId = RegisterTexture(material.LightMapTexture)
+						});
+					}
+				
 	result.MeshDefinitions.Add(meshData);
 	               }
 
@@ -840,6 +1113,16 @@ DisableShadowCasting = state.DisableShadowCasting
            return result;
        }
 
+		private static void ResetTextureRegistry()
+		{
+			lock (TextureLock)
+			{
+				ExportedTextures.Clear();
+				TextureHashToId.Clear();
+				NextTextureId = 0;
+			}
+		}
+
 		private static T Deserialize<T>(string json)
 		{
 			DataContractJsonSerializer serializer =
@@ -862,6 +1145,28 @@ DisableShadowCasting = state.DisableShadowCasting
 				serializer.WriteObject(stream, value);
 				return Encoding.UTF8.GetString(stream.ToArray());
 			}
+		}
+
+		private static TextureExportData GetExportedTexture(string textureId)
+		{
+			if (string.IsNullOrEmpty(textureId))
+			{
+				return null;
+			}
+
+			lock (TextureLock)
+			{
+				TextureExportData texture;
+
+				if (ExportedTextures.TryGetValue(
+					textureId,
+					out texture))
+				{
+					return texture;
+				}
+			}
+
+			return null;
 		}
 
 
