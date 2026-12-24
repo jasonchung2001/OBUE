@@ -19,6 +19,24 @@ namespace OpenBve
 	internal static class ExternalIpcServer
 	{
 
+		private static void LogTextureExport(string message)
+		{
+			try
+			{
+				string path = Path.Combine(
+					Path.GetTempPath(),
+					"OpenBVE_TextureExport.log");
+
+				File.AppendAllText(
+					path,
+					DateTime.Now.ToString("HH:mm:ss.fff") +
+					" " + message + Environment.NewLine);
+			}
+			catch
+			{
+				// Diagnostic logging must not interrupt the simulation.
+			}
+		}
 
 		private static readonly object StateLock = new object();
 
@@ -331,7 +349,11 @@ namespace OpenBve
 {
 	get; set;
 }
- [DataMember(Name = "flags")] public int Flags
+			[DataMember(Name = "emissiveColor")] public int[] EmissiveColor
+			{
+				get; set;
+			}
+			[DataMember(Name = "flags")] public int Flags
 {
 	get; set;
 }
@@ -890,6 +912,10 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 
 		private static string RegisterTexture(Texture texture)
 		{
+			LogTextureExport(
+				"[REGISTER] Texture is " +
+				(texture == null ? "NULL" : "NOT NULL"));
+
 			if (texture == null)
 			{
 				return null;
@@ -897,8 +923,15 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 
 			try
 			{
+				LogTextureExport(
+					"[REGISTER] Reading texture dimensions.");
+
 				int width = (int)texture.Size.X;
 				int height = (int)texture.Size.Y;
+
+				LogTextureExport(
+					"[REGISTER] Dimensions: " +
+					width + "x" + height);
 				Console.WriteLine(
 	"[TEXTURE EXPORT] Size: " +
 	width + "x" + height +
@@ -916,17 +949,94 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 
 				int frame = Math.Max(0, texture.CurrentFrame);
 
+				byte[] sourceBytes = texture.Bytes;
+
+				if (sourceBytes == null)
+				{
+					throw new Exception("Texture.Bytes returned null.");
+				}
+
+				int sourceBytesPerPixel = texture.PixelFormat.BytesPerPixel();
+
+				if (sourceBytes.Length < pixelCount * sourceBytesPerPixel)
+				{
+					throw new Exception(
+						"Texture byte array is too short. Expected at least " +
+						(pixelCount * sourceBytesPerPixel) +
+						" bytes, got " + sourceBytes.Length);
+				}
+
 				for (int i = 0; i < pixelCount; i++)
 				{
-					var color = texture.GetPixel(i, frame);
-					byte alpha = texture.GetAlpha(i, frame);
-
 					int offset = i * 4;
+					int sourceOffset = i * sourceBytesPerPixel;
 
-					rgba[offset] = color.R;
-					rgba[offset + 1] = color.G;
-					rgba[offset + 2] = color.B;
-					rgba[offset + 3] = alpha;
+					byte r = 0;
+					byte g = 0;
+					byte b = 0;
+					byte a = 255;
+
+					switch (texture.PixelFormat)
+					{
+						case OpenBveApi.Textures.PixelFormat.Grayscale:
+							r = g = b = sourceBytes[sourceOffset];
+							break;
+
+						case OpenBveApi.Textures.PixelFormat.GrayscaleAlpha:
+							r = g = b = sourceBytes[sourceOffset];
+							a = sourceBytes[sourceOffset + 1];
+							break;
+
+						case OpenBveApi.Textures.PixelFormat.RGB:
+							r = sourceBytes[sourceOffset];
+							g = sourceBytes[sourceOffset + 1];
+							b = sourceBytes[sourceOffset + 2];
+							break;
+
+						case OpenBveApi.Textures.PixelFormat.RGBAlpha:
+							r = sourceBytes[sourceOffset];
+							g = sourceBytes[sourceOffset + 1];
+							b = sourceBytes[sourceOffset + 2];
+							a = sourceBytes[sourceOffset + 3];
+							break;
+
+						case OpenBveApi.Textures.PixelFormat.Paletted:
+							{
+								int paletteIndex = sourceBytes[i] & 0xFF;
+
+								if (texture.Palette32 != null &&
+									paletteIndex < texture.Palette32.Length)
+								{
+									var color = texture.Palette32[paletteIndex];
+
+									r = color.R;
+									g = color.G;
+									b = color.B;
+									a = color.A;
+								}
+								else if (texture.Palette != null &&
+										 paletteIndex < texture.Palette.Length)
+								{
+									var color = texture.Palette[paletteIndex];
+
+									r = color.R;
+									g = color.G;
+									b = color.B;
+								}
+
+								break;
+							}
+
+						default:
+							throw new Exception(
+								"Unsupported texture pixel format: " +
+								texture.PixelFormat);
+					}
+
+					rgba[offset] = r;
+					rgba[offset + 1] = g;
+					rgba[offset + 2] = b;
+					rgba[offset + 3] = a;
 				}
 
 				byte[] hashInput = new byte[rgba.Length + 8];
@@ -987,14 +1097,15 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 
 					ExportedTextures.Add(textureId, data);
 					TextureHashToId.Add(hash, textureId);
-
+					LogTextureExport(
+	"[SUCCESS] Registered " + textureId);
 					return textureId;
 				}
 			}
 			catch (Exception ex)
 			{
-				Console.WriteLine(
-					"[TEXTURE EXPORT ERROR] " + ex.ToString());
+				LogTextureExport(
+					"[ERROR] " + ex.ToString());
 
 				return null;
 			}
@@ -1073,9 +1184,17 @@ Normal = new[] { faceVertex.Normal.X, faceVertex.Normal.Y, faceVertex.Normal.Z }
 			(int)material.Color.R,
 			(int)material.Color.G,
 			(int)material.Color.B,
-			(int)material.Color.A
+			(int)material.Color.A,
+			
 		},
 
+							EmissiveColor = new[]
+{
+	(int)material.EmissiveColor.R,
+	(int)material.EmissiveColor.G,
+	(int)material.EmissiveColor.B,
+	(int)material.EmissiveColor.A
+},
 							Flags = (int)material.Flags,
 							BlendMode = (int)material.BlendMode,
 
@@ -1238,7 +1357,7 @@ DisableShadowCasting = state.DisableShadowCasting
 			}
 		}
 
-
+		
 
 
 	}
