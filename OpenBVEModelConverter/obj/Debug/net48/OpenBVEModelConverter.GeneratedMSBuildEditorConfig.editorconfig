@@ -1,0 +1,8 @@
+is_global = true
+build_property.RootNamespace = OpenBVEModelConverter
+build_property.ProjectDir = C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 
+build_property.CsWinRTUseWindowsUIXamlProjections = false
+build_property.EffectiveAnalysisLevelStyle = 
+build_property.EnableCodeStyleSeverity = 

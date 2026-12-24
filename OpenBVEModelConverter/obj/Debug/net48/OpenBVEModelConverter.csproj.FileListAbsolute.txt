@@ -1,0 +1,10 @@
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\bin\net48\OpenBVEModelConverter.exe.config
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\bin\net48\OpenBVEModelConverter.exe
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\bin\net48\OpenBVEModelConverter.pdb
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\obj\Debug\net48\OpenBVEModelConverter.csproj.AssemblyReference.cache
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\obj\Debug\net48\OpenBVEModelConverter.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\obj\Debug\net48\OpenBVEModelConverter.AssemblyInfoInputs.cache
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\obj\Debug\net48\OpenBVEModelConverter.AssemblyInfo.cs
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\obj\Debug\net48\OpenBVEModelConverter.csproj.CoreCompileInputs.cache
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\obj\Debug\net48\OpenBVEModelConverter.exe
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVEModelConverter\obj\Debug\net48\OpenBVEModelConverter.pdb
