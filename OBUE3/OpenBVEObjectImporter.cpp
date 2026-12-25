@@ -247,6 +247,8 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
         const bool bIsInteriorCamera =
             IpcActor->CameraState.bIsInterior;
 
+        
+
         for (UProceduralMeshComponent* Component : ImportedTrainComponents)
         {
             if (!IsValid(Component))
@@ -799,6 +801,12 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     int32 InteriorBoolReadCount = 0;
     int32 InteriorTrueCount = 0;
 
+    int32 DebugMissingMesh = 0;
+    int32 DebugMissingPosition = 0;
+    int32 DebugInvalidInstance = 0;
+    int32 DebugExistingComponent = 0;
+    int32 DebugCreatedComponent = 0;
+
     for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
     {
         if (!InstanceValue.IsValid() || InstanceValue->Type != EJson::Object)
@@ -862,7 +870,9 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
                 // Update the existing component's position from the latest snapshot.
                 // This is important because train objects move between snapshots.
-                TArray<double> PositionValues;
+                if (bTrainSnapshot)
+                {
+                    TArray<double> PositionValues;
 
                 if (ReadNumberArray(
                     Instance,
@@ -929,6 +939,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     Component->SetWorldRotation(
                         GetActorQuat() * ObjectRotation);
                 }
+                }
 
                 // Keep the existing interior/exterior classification.
                 if (bTrainSnapshot)
@@ -944,13 +955,14 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     }
                 }
             }
-
+            ++DebugExistingComponent;
             continue;
         }
 
         const TSharedPtr<FJsonObject>* MeshPtr = MeshesById.Find(static_cast<int32>(MeshIdNumber));
         if (!MeshPtr || !MeshPtr->IsValid())
         {
+            ++DebugMissingMesh;
             continue;
         }
         const TSharedPtr<FJsonObject> Mesh = *MeshPtr;
@@ -959,6 +971,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         if (!ReadNumberArray(Instance, TEXT("worldPosition"), PositionValues) ||
             PositionValues.Num() < 3)
         {
+            ++DebugMissingPosition;
             continue;
         }
 
@@ -1422,6 +1435,22 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 ModelMatrixValues[14],
                 ModelMatrixValues[15]
             );
+
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[OpenBVE Position Debug] Instance=%d Mesh=%d | "
+                    "WorldPosition=(%.3f, %.3f, %.3f) | "
+                    "MatrixTranslation=(%.3f, %.3f, %.3f)"),
+                static_cast<int32>(InstanceIdNumber),
+                static_cast<int32>(MeshIdNumber),
+                PositionValues[0],
+                PositionValues[1],
+                PositionValues[2],
+                ModelMatrixValues[12],
+                ModelMatrixValues[13],
+                ModelMatrixValues[14]
+            );
         }
         FVector OpenBVEPosition(
             PositionValues[0],
@@ -1504,6 +1533,7 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
             static_cast<int32>(InstanceIdNumber),
             ProcMesh);
 
+        ++DebugCreatedComponent;
         ++ImportedInstanceCount;
     }
 
@@ -1575,6 +1605,22 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
     else
     {
         LastProcessedSnapshotRevision = SnapshotRevision;
+    }
+
+    if (bTrainSnapshot)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE Train Import Trace] Instances=%d | MeshDefinitions=%d | MissingMesh=%d | MissingPosition=%d | Existing=%d | Created=%d | TrainComponents=%d"),
+            InstanceArray ? InstanceArray->Num() : -1,
+            MeshesById.Num(),
+            DebugMissingMesh,
+            DebugMissingPosition,
+            DebugExistingComponent,
+            DebugCreatedComponent,
+            ImportedTrainComponents.Num()
+        );
     }
 
     UE_LOG(LogTemp, Display,
