@@ -85,6 +85,10 @@ namespace OpenBVESimulationHost.Protocol
         [DataMember(Name = "startingDistance")] public double StartingDistance { get; set; }
         [DataMember(Name = "endingDistance")] public double EndingDistance { get; set; }
         [DataMember(Name = "daytimeNighttimeBlend")] public int DaytimeNighttimeBlend { get; set; }
-        [DataMember(Name = "disableShadowCasting")] public bool DisableShadowCasting { get; set; }
+        [DataMember(Name = "disableShadowCasting")]
+        public bool DisableShadowCasting { get; set; }
+
+        [DataMember(Name = "isInterior")]
+        public bool IsInterior { get; set; }
     }
 }
