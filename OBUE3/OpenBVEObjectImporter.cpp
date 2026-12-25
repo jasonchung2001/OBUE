@@ -267,18 +267,70 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
 
     if (bImportAutomatically && IsValid(IpcActor))
     {
-        // Scenery objects
-        if (IpcActor->StaticObjectSnapshotReceived &&
-            IpcActor->StaticObjectSnapshotRevision != LastProcessedSnapshotRevision)
+        // Start a new snapshot only when no other snapshot is being processed.
+        if (!bSnapshotProcessingActive)
         {
-            ImportSnapshot();
+            // Give scenery snapshots priority.
+            if (IpcActor->StaticObjectSnapshotReceived &&
+                IpcActor->StaticObjectSnapshotRevision != LastProcessedSnapshotRevision &&
+                !IpcActor->StaticObjectSnapshotJson.IsEmpty())
+            {
+                bSnapshotProcessingActive = true;
+                bActiveSnapshotIsTrain = false;
+                ActiveSnapshotRevision = IpcActor->StaticObjectSnapshotRevision;
+                ActiveSnapshotJson = IpcActor->StaticObjectSnapshotJson;
+
+                UE_LOG(
+                    LogTemp,
+                    Display,
+                    TEXT("[OpenBVE Objects] Started scenery snapshot revision %d."),
+                    ActiveSnapshotRevision);
+            }
+            // Otherwise, process a pending train snapshot.
+            else if (IpcActor->TrainObjectSnapshotReceived &&
+                IpcActor->TrainObjectSnapshotRevision != LastProcessedTrainSnapshotRevision &&
+                !IpcActor->TrainObjectSnapshotJson.IsEmpty())
+            {
+                bSnapshotProcessingActive = true;
+                bActiveSnapshotIsTrain = true;
+                ActiveSnapshotRevision = IpcActor->TrainObjectSnapshotRevision;
+                ActiveSnapshotJson = IpcActor->TrainObjectSnapshotJson;
+
+                UE_LOG(
+                    LogTemp,
+                    Display,
+                    TEXT("[OpenBVE Objects] Started train snapshot revision %d."),
+                    ActiveSnapshotRevision);
+            }
         }
 
-        // Train exterior objects
-        if (IpcActor->TrainObjectSnapshotReceived &&
-            IpcActor->TrainObjectSnapshotRevision != LastProcessedTrainSnapshotRevision)
+        // Continue processing the active snapshot.
+        if (bSnapshotProcessingActive)
         {
-            ImportTrainSnapshot();
+            ImportSnapshotFromJson(
+                ActiveSnapshotJson,
+                bActiveSnapshotIsTrain,
+                ActiveSnapshotRevision);
+
+            // Check whether this exact snapshot revision has finished importing.
+            const int32 LastProcessedRevision = bActiveSnapshotIsTrain
+                ? LastProcessedTrainSnapshotRevision
+                : LastProcessedSnapshotRevision;
+
+            if (LastProcessedRevision == ActiveSnapshotRevision)
+            {
+                UE_LOG(
+                    LogTemp,
+                    Display,
+                    TEXT("[OpenBVE Objects] Finished %s snapshot revision %d."),
+                    bActiveSnapshotIsTrain ? TEXT("train") : TEXT("scenery"),
+                    ActiveSnapshotRevision);
+
+                bSnapshotProcessingActive = false;
+                bActiveSnapshotIsTrain = false;
+                ActiveSnapshotRevision = INDEX_NONE;
+                ActiveSnapshotJson.Empty();
+            }
         }
     }
 }
@@ -342,7 +394,8 @@ void AOpenBVEObjectImporter::ImportSnapshot()
 
     ImportSnapshotFromJson(
         IpcActor->StaticObjectSnapshotJson,
-        false);
+        false,
+        IpcActor->StaticObjectSnapshotRevision);
 }
 
 void AOpenBVEObjectImporter::ImportTrainSnapshot()
@@ -356,12 +409,14 @@ void AOpenBVEObjectImporter::ImportTrainSnapshot()
 
     ImportSnapshotFromJson(
         IpcActor->TrainObjectSnapshotJson,
-        true);
+        true,
+        IpcActor->TrainObjectSnapshotRevision);
 }
 
 void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     const FString& SnapshotJson,
-    bool bTrainSnapshot)
+    bool bTrainSnapshot,
+    int32 SnapshotRevision)
 {
     auto& TargetComponents = bTrainSnapshot
         ? ImportedTrainComponents
@@ -383,9 +438,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     int32& CachedRevision =
         bTrainSnapshot ? CachedTrainRevision : CachedSceneryRevision;
 
-    const int32 CurrentRevision = bTrainSnapshot
-        ? IpcActor->TrainObjectSnapshotRevision
-        : IpcActor->StaticObjectSnapshotRevision;
+    const int32 CurrentRevision = SnapshotRevision;
 
     // Parse only when a new snapshot revision arrives.
     if (!CachedRoot.IsValid() || CachedRevision != CurrentRevision)
@@ -1126,13 +1179,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
     if (bTrainSnapshot)
     {
-        LastProcessedTrainSnapshotRevision =
-            IpcActor->TrainObjectSnapshotRevision;
+        LastProcessedTrainSnapshotRevision = SnapshotRevision;
     }
     else
     {
-        LastProcessedSnapshotRevision =
-            IpcActor->StaticObjectSnapshotRevision;
+        LastProcessedSnapshotRevision = SnapshotRevision;
     }
 
     UE_LOG(LogTemp, Display,
