@@ -109,7 +109,15 @@ namespace OpenBve
 		private static readonly Dictionary<string, string>
 			TextureHashToId = new Dictionary<string, string>();
 
+		private static readonly Dictionary<Texture, Dictionary<int, string>>
+	TextureFrameIds = new Dictionary<Texture, Dictionary<int, string>>();
+
 		private static int NextTextureId = 0;
+
+		private static readonly Dictionary<StaticObject, int>
+	MeshIds = new Dictionary<StaticObject, int>();
+
+		private static int NextMeshId = 0;
 
 		private class TextureExportData
 		{
@@ -813,6 +821,8 @@ namespace OpenBve
 
 			if (request.Type == "ping")
 			{
+				ResetMeshRegistry();
+				ResetTextureRegistry();
 				return new IpcResponse
 				{
 					Type = "pong",
@@ -976,49 +986,48 @@ namespace OpenBve
 
 		private static string RegisterTexture(Texture texture)
 		{
-			LogTextureExport(
-				"[REGISTER] Texture is " +
-				(texture == null ? "NULL" : "NOT NULL"));
-
+			
 			if (texture == null)
 			{
 				return null;
+			}
+
+			int frame = Math.Max(0, texture.CurrentFrame);
+
+			lock (TextureLock)
+			{
+				Dictionary<int, string> frameIds;
+
+				if (TextureFrameIds.TryGetValue(texture, out frameIds))
+				{
+					string cachedId;
+
+					if (frameIds.TryGetValue(frame, out cachedId))
+					{
+						return cachedId;
+					}
+				}
 			}
 
 			if (texture.Origin is PathOrigin pathOrigin)
 			{
 				TextureParameters parameters = pathOrigin.Parameters;
 
-				LogTextureExport(
-					"[ORIGIN] File-backed: " + pathOrigin.Path +
-					" | Clip: " + (parameters != null && parameters.ClipRegion != null) +
-					" | TransparentColor: " + (parameters != null && parameters.TransparentColor.HasValue) +
-					" | TransparencyTexture: " + (parameters != null && parameters.TransparencyTexture != null) +
-					" | FirstColorTransparent: " + (parameters != null && parameters.FirstColorTransparent));
+				
 			}
 			else
 			{
-				LogTextureExport(
-					"[ORIGIN] Non-file-backed: " +
-					texture.Origin.GetType().Name);
+				
 			}
 
 			try
 			{
-				LogTextureExport(
-					"[REGISTER] Reading texture dimensions.");
+				
 
 				int width = (int)texture.Size.X;
 				int height = (int)texture.Size.Y;
 
-				LogTextureExport(
-					"[REGISTER] Dimensions: " +
-					width + "x" + height);
-				Console.WriteLine(
-	"[TEXTURE EXPORT] Size: " +
-	width + "x" + height +
-	" | Frame: " + texture.CurrentFrame +
-	" | Total frames: " + texture.TotalFrames);
+				
 				if (width <= 0 || height <= 0)
 				{
 					return null;
@@ -1029,7 +1038,6 @@ namespace OpenBve
 
 				byte[] rgba = new byte[rgbaLength];
 
-				int frame = Math.Max(0, texture.CurrentFrame);
 				string texturePath = null;
 
 				PathOrigin directpathOrigin = texture.Origin as PathOrigin;
@@ -1174,6 +1182,15 @@ namespace OpenBve
 
 					if (TextureHashToId.TryGetValue(hash, out existingId))
 					{
+						Dictionary<int, string> frameIds;
+
+						if (!TextureFrameIds.TryGetValue(texture, out frameIds))
+						{
+							frameIds = new Dictionary<int, string>();
+							TextureFrameIds.Add(texture, frameIds);
+						}
+
+						frameIds[frame] = existingId;
 						return existingId;
 					}
 
@@ -1196,15 +1213,21 @@ namespace OpenBve
 
 					ExportedTextures.Add(textureId, data);
 					TextureHashToId.Add(hash, textureId);
-					LogTextureExport(
-	"[SUCCESS] Registered " + textureId);
-					return textureId;
+					Dictionary<int, string> registeredFrameIds;
+
+					if (!TextureFrameIds.TryGetValue(texture, out registeredFrameIds))
+					{
+						registeredFrameIds = new Dictionary<int, string>();
+						TextureFrameIds.Add(texture, registeredFrameIds);
+					}
+
+					registeredFrameIds[frame] = textureId;
+					
 				}
 			}
 			catch (Exception ex)
 			{
-				LogTextureExport(
-					"[ERROR] " + ex.ToString());
+				
 
 				return null;
 			}
@@ -1333,8 +1356,7 @@ namespace OpenBve
 				Instances = new List<StaticObjectInstanceData>()
 			};
 
-			// A mesh definition is emitted once; each world placement references its meshId.
-			var meshIds = new Dictionary<StaticObject, int>();
+			
 
 			int instanceId = 0;
 
@@ -1355,11 +1377,13 @@ namespace OpenBve
 
 				StaticObject prototype = state.Prototype;
 int meshId;
-               if (!meshIds.TryGetValue(prototype, out meshId))
-	               {
-	meshId = meshIds.Count;
-	meshIds.Add(prototype, meshId);
-	var mesh = prototype.Mesh;
+				int meshId;
+
+				if (!MeshIds.TryGetValue(prototype, out meshId))
+				{
+					meshId = NextMeshId++;
+					MeshIds.Add(prototype, meshId);
+					var mesh = prototype.Mesh;
 	var meshData = new StaticMeshData
 	                   {
 		MeshId = meshId,
@@ -1439,24 +1463,7 @@ Normal = new[] { faceVertex.Normal.X, faceVertex.Normal.Y, faceVertex.Normal.Z }
 	               }
 
 var matrix = state.ModelMatrix;
-				if (currentInstanceId < 5)
-				{
-					Console.WriteLine(
-						"[TRAIN TRANSFORM DEBUG] Instance " + currentInstanceId +
-						" | WorldPosition: " +
-						state.WorldPosition.X + ", " +
-						state.WorldPosition.Y + ", " +
-						state.WorldPosition.Z +
-						" | Translation: " +
-						state.Translation.Row3.X + ", " +
-						state.Translation.Row3.Y + ", " +
-						state.Translation.Row3.Z +
-						" | Matrix row 0: " +
-						matrix.Row0.X + ", " +
-						matrix.Row0.Y + ", " +
-						matrix.Row0.Z + ", " +
-						matrix.Row0.W);
-				}
+				
 				result.Instances.Add(new StaticObjectInstanceData
                {
 	InstanceId = currentInstanceId,
@@ -1488,7 +1495,13 @@ IsInterior =
 				ExportedTextures.Clear();
 				TextureHashToId.Clear();
 				NextTextureId = 0;
+				TextureFrameIds.Clear();
 			}
+		}
+		private static void ResetMeshRegistry()
+		{
+			MeshIds.Clear();
+			NextMeshId = 0;
 		}
 
 		private static T Deserialize<T>(string json)
