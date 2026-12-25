@@ -637,6 +637,9 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     TMap<int32, TMap<int32, FOpenBVESectionBuildData>>
         SnapshotSectionCache;
 
+    // Reuse material instances for repeated mesh/material combinations.
+    TMap<FIntPoint, TObjectPtr<UMaterialInstanceDynamic>>
+        SnapshotMaterialCache;
 
     for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
     {
@@ -997,10 +1000,23 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                     ParentMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
                 }
 
-                UMaterialInstanceDynamic* MID =
-                    UMaterialInstanceDynamic::Create(ParentMaterial, this);
+                const FIntPoint MaterialKey(CurrentMeshId, MaterialIndex);
 
-                if (MID)
+                TObjectPtr<UMaterialInstanceDynamic>* CachedMID =
+                    SnapshotMaterialCache.Find(MaterialKey);
+
+                UMaterialInstanceDynamic* MID =
+                    CachedMID ? CachedMID->Get() : nullptr;
+
+                const bool bNeedsMaterialSetup = (MID == nullptr);
+
+                if (bNeedsMaterialSetup)
+                {
+                    MID = UMaterialInstanceDynamic::Create(ParentMaterial, this);
+                }
+
+                if (MID && bNeedsMaterialSetup)
+                
                 {
                     MID->SetVectorParameterValue(TEXT("BaseColor"), Color);
                     MID->SetVectorParameterValue(TEXT("Color"), Color);
@@ -1096,11 +1112,10 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                     }
 
                     ProcMesh->SetMaterial(MaterialIndex, MID);
+                    SnapshotMaterialCache.Add(MaterialKey, MID);
                 }
                 if (MID)
                 {
-                    MID->SetVectorParameterValue(TEXT("BaseColor"), Color);
-                    MID->SetVectorParameterValue(TEXT("Color"), Color);
                     ProcMesh->SetMaterial(MaterialIndex, MID);
                 }
             }
