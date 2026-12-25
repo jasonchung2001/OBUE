@@ -1,8 +1,12 @@
 ﻿
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
@@ -17,15 +21,30 @@ using TrainManager.Car;
 using TrainManager.Trains;
 using static OpenBve.TrainManager;
 using static OpenBve.TrainManager.PlayerTrainState;
-using System.Drawing;
-using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
 
 namespace OpenBve
 {
 	internal static class ExternalIpcServer
 	{
 
+		private static void LogPanelDebug(string message)
+		{
+			try
+			{
+				string path = Path.Combine(
+					Path.GetTempPath(),
+					"OpenBVE_PanelDebug.log");
+
+				File.AppendAllText(
+					path,
+					DateTime.Now.ToString("HH:mm:ss.fff") +
+					" " + message + Environment.NewLine);
+			}
+			catch
+			{
+				// Diagnostic logging must not interrupt the simulation.
+			}
+		}
 		private static void LogTextureExport(string message)
 		{
 			try
@@ -47,6 +66,7 @@ namespace OpenBve
 
 		private static readonly object StateLock = new object();
 
+		private static bool hasLoggedPanelDiagnostics;
 		private static TrainManager.PlayerTrainState latestTrainState;
 		private static CameraWorldState latestCameraState;
 
@@ -798,6 +818,45 @@ namespace OpenBve
 
 							string responseJson = Serialize(response);
 
+							if (request != null &&
+	request.Type == "getTrainObjectSnapshot")
+							{
+								int fieldPosition =
+									responseJson.IndexOf(
+										"\"isInterior\"",
+										StringComparison.Ordinal);
+
+								int truePosition =
+									responseJson.IndexOf(
+										"\"isInterior\":true",
+										StringComparison.Ordinal);
+
+								string diagnostic =
+									DateTime.Now.ToString("HH:mm:ss.fff") +
+									" | JSON length: " + responseJson.Length +
+									" | isInterior field position: " + fieldPosition +
+									" | true field position: " + truePosition;
+
+								if (truePosition >= 0)
+								{
+									int start = Math.Max(0, truePosition - 200);
+									int length = Math.Min(
+										500,
+										responseJson.Length - start);
+
+									diagnostic += Environment.NewLine +
+										"Interior TRUE instance:" +
+										Environment.NewLine +
+										responseJson.Substring(start, length);
+								}
+								System.IO.File.AppendAllText(
+									System.IO.Path.Combine(
+										System.IO.Path.GetTempPath(),
+										"OpenBVE_Interior_Debug.txt"),
+									diagnostic + Environment.NewLine);
+							}
+
+
 							double serializeMs = serializeTimer.Elapsed.TotalMilliseconds;
 
 							System.Diagnostics.Stopwatch writeTimer =
@@ -953,8 +1012,39 @@ namespace OpenBve
 				List<ObjectState> objects =
 					GetActiveTrainObjects(out interiorObjects);
 
+				int interiorCount = 0;
+
+				foreach (ObjectState state in objects)
+				{
+					if (interiorObjects.Contains(state))
+					{
+						interiorCount++;
+					}
+				}
+
+				System.IO.File.AppendAllText(
+					System.IO.Path.Combine(
+						System.IO.Path.GetTempPath(),
+						"OpenBVE_Interior_Debug.txt"),
+					DateTime.Now.ToString("HH:mm:ss.fff") +
+					" | Objects: " + objects.Count +
+					" | Interior set: " + interiorObjects.Count +
+					" | Matching interior objects: " + interiorCount +
+					Environment.NewLine);
+
 				StaticObjectSnapshot snapshot =
 					BuildObjectSnapshot(objects, false, interiorObjects);
+
+				int exportedInteriorCount = snapshot.Instances.Count(
+					instance => instance.IsInterior);
+
+				System.IO.File.AppendAllText(
+					System.IO.Path.Combine(
+						System.IO.Path.GetTempPath(),
+						"OpenBVE_Interior_Debug.txt"),
+					DateTime.Now.ToString("HH:mm:ss.fff") +
+					" | Exported interior instances: " + exportedInteriorCount +
+					Environment.NewLine);
 
 				return new IpcResponse
 				{
@@ -1511,10 +1601,13 @@ namespace OpenBve
 				return result;
 			}
 
+			int carIndex = 0;
+
 			foreach (var car in train.Cars)
 			{
 				if (car == null)
 				{
+					carIndex++;
 					continue;
 				}
 
@@ -1525,12 +1618,108 @@ namespace OpenBve
 					CarSectionType.Exterior,
 					false);
 
+				int objectsBeforeInterior = result.Count;
+
 				AddCarSectionObjects(
 					result,
 					interiorObjects,
 					car,
 					CarSectionType.Interior,
 					true);
+
+				// Diagnose the driver's interior section once per application run.
+				if (!hasLoggedPanelDiagnostics &&
+					carIndex == train.DriverCar)
+				{
+					hasLoggedPanelDiagnostics = true;
+
+					int groupCount = 0;
+					int totalElements = 0;
+					int validStateElements = 0;
+					int validObjectElements = 0;
+					int validMeshElements = 0;
+					int fullyValidElements = 0;
+
+					CarSection interiorSection;
+
+					if (car.CarSections != null &&
+						car.CarSections.TryGetValue(
+							CarSectionType.Interior,
+							out interiorSection) &&
+						interiorSection != null &&
+						interiorSection.Groups != null)
+					{
+						groupCount = interiorSection.Groups.Length;
+
+						foreach (var group in interiorSection.Groups)
+						{
+							if (group == null || group.Elements == null)
+							{
+								continue;
+							}
+
+							foreach (var element in group.Elements)
+							{
+								if (element == null)
+								{
+									continue;
+								}
+
+								totalElements++;
+
+								bool validState = element.CurrentState >= 0;
+								bool validObject = element.internalObject != null;
+								bool validMesh =
+									validObject &&
+									element.internalObject.Prototype != null &&
+									element.internalObject.Prototype.Mesh != null;
+
+								if (validState)
+								{
+									validStateElements++;
+								}
+
+								if (validObject)
+								{
+									validObjectElements++;
+								}
+
+								if (validMesh)
+								{
+									validMeshElements++;
+								}
+
+								if (validState && validMesh)
+								{
+									fullyValidElements++;
+								}
+							}
+						}
+
+						LogPanelDebug(string.Format(
+	"Driver car: {0} | " +
+	"Interior groups: {1} | Total elements: {2} | " +
+	"Valid states: {3} | Valid objects: {4} | " +
+	"Valid meshes: {5} | Fully valid: {6} | " +
+	"Exported from active groups: {7}",
+	carIndex,
+	groupCount,
+	totalElements,
+	validStateElements,
+	validObjectElements,
+	validMeshElements,
+	fullyValidElements,
+	result.Count - objectsBeforeInterior));
+					}
+					else
+					{
+						LogPanelDebug(string.Format(
+	"Driver car {0} has no Interior section.",
+	carIndex));
+					}
+				}
+
+				carIndex++;
 			}
 
 			return result;
