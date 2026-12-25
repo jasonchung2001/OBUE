@@ -1,0 +1,16 @@
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\bin_debug\TrainManager.dll.config
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\bin_debug\TrainManager.dll
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\bin_debug\TrainManager.pdb
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\source\TrainManager\obj\Debug\TrainManager.csproj.AssemblyReference.cache
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\source\TrainManager\obj\Debug\TrainManager.csproj.CoreCompileInputs.cache
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\source\TrainManager\obj\Debug\TrainMan.066916E3.Up2Date
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\source\TrainManager\obj\Debug\TrainManager.dll
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\source\TrainManager\obj\Debug\TrainManager.pdb
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\bin_debug\TrainManager.dll.config
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\bin_debug\TrainManager.dll
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\bin_debug\TrainManager.pdb
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\source\TrainManager\obj\Debug\TrainManager.csproj.AssemblyReference.cache
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\source\TrainManager\obj\Debug\TrainManager.csproj.CoreCompileInputs.cache
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\source\TrainManager\obj\Debug\TrainMan.066916E3.Up2Date
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\source\TrainManager\obj\Debug\TrainManager.dll
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\source\TrainManager\obj\Debug\TrainManager.pdb
