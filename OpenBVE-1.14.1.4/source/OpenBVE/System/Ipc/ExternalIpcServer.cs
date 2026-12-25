@@ -1177,7 +1177,6 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 		}
 		private static StaticObjectSnapshot BuildStaticObjectSnapshot()
 		{
-			ResetTextureRegistry();
 			var result = new StaticObjectSnapshot
            {
 				Type = "staticObjectSnapshot",
