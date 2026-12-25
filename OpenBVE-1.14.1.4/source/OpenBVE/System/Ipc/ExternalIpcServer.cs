@@ -89,7 +89,11 @@ namespace OpenBve
 				SideZ = camera.AbsoluteSide.Z,
 
 				VerticalViewingAngle = camera.VerticalViewingAngle,
-				HorizontalViewingAngle = camera.HorizontalViewingAngle
+				HorizontalViewingAngle = camera.HorizontalViewingAngle,
+
+				IsInterior =
+	camera.CurrentMode == OpenBveApi.Runtime.CameraViewMode.Interior ||
+	camera.CurrentMode == OpenBveApi.Runtime.CameraViewMode.InteriorLookAhead
 			};
 
 			lock (StateLock)
@@ -270,6 +274,11 @@ namespace OpenBve
 
 			[DataMember(Name = "horizontalViewingAngle")]
 			public double HorizontalViewingAngle
+			{
+				get; set;
+			}
+			[DataMember(Name = "isInterior")]
+			public bool IsInterior
 			{
 				get; set;
 			}
@@ -1398,7 +1407,25 @@ Normal = new[] { faceVertex.Normal.X, faceVertex.Normal.Y, faceVertex.Normal.Z }
 	               }
 
 var matrix = state.ModelMatrix;
-result.Instances.Add(new StaticObjectInstanceData
+				if (currentInstanceId < 5)
+				{
+					Console.WriteLine(
+						"[TRAIN TRANSFORM DEBUG] Instance " + currentInstanceId +
+						" | WorldPosition: " +
+						state.WorldPosition.X + ", " +
+						state.WorldPosition.Y + ", " +
+						state.WorldPosition.Z +
+						" | Translation: " +
+						state.Translation.Row3.X + ", " +
+						state.Translation.Row3.Y + ", " +
+						state.Translation.Row3.Z +
+						" | Matrix row 0: " +
+						matrix.Row0.X + ", " +
+						matrix.Row0.Y + ", " +
+						matrix.Row0.Z + ", " +
+						matrix.Row0.W);
+				}
+				result.Instances.Add(new StaticObjectInstanceData
                {
 	InstanceId = currentInstanceId,
 	MeshId = meshId,
