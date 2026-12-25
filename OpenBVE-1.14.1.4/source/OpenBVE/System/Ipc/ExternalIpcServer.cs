@@ -17,6 +17,9 @@ using TrainManager.Car;
 using TrainManager.Trains;
 using static OpenBve.TrainManager;
 using static OpenBve.TrainManager.PlayerTrainState;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 
 namespace OpenBve
 {
@@ -1049,6 +1052,105 @@ namespace OpenBve
 			};
 		}
 
+		private static readonly string TextureCacheDirectory =
+	Path.Combine(
+		Path.GetTempPath(),
+		"OpenBVE_UnrealTextures",
+		Guid.NewGuid().ToString("N"));
+
+		private static bool SaveRgbaTextureAsPng(
+			byte[] rgba,
+			int width,
+			int height,
+			string path)
+		{
+			if (rgba == null ||
+				width <= 0 ||
+				height <= 0 ||
+				rgba.Length != checked(width * height * 4))
+			{
+				return false;
+			}
+
+			try
+			{
+				Directory.CreateDirectory(
+					Path.GetDirectoryName(path));
+
+				using (Bitmap bitmap = new Bitmap(
+					width,
+					height,
+					System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+				{
+					Rectangle bounds =
+						new Rectangle(0, 0, width, height);
+
+					BitmapData bitmapData = bitmap.LockBits(
+						bounds,
+						ImageLockMode.WriteOnly,
+						System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+
+					try
+					{
+						byte[] bgraRow = new byte[width * 4];
+
+						for (int y = 0; y < height; y++)
+						{
+							int rowOffset = y * width * 4;
+
+							for (int x = 0; x < width; x++)
+							{
+								int offset = x * 4;
+								int sourceOffset = rowOffset + offset;
+
+								// Convert RGBA to BGRA for System.Drawing.
+								bgraRow[offset] = rgba[sourceOffset + 2];
+								bgraRow[offset + 1] = rgba[sourceOffset + 1];
+								bgraRow[offset + 2] = rgba[sourceOffset];
+								bgraRow[offset + 3] = rgba[sourceOffset + 3];
+							}
+
+							IntPtr destination = IntPtr.Add(
+								bitmapData.Scan0,
+								y * bitmapData.Stride);
+
+							Marshal.Copy(
+								bgraRow,
+								0,
+								destination,
+								bgraRow.Length);
+						}
+					}
+					finally
+					{
+						bitmap.UnlockBits(bitmapData);
+					}
+
+					bitmap.Save(path, ImageFormat.Png);
+				}
+
+				return true;
+			}
+			catch (Exception ex)
+			{
+				LogTextureExport(
+					"PNG export failed: " + ex.Message);
+
+				try
+				{
+					if (File.Exists(path))
+					{
+						File.Delete(path);
+					}
+				}
+				catch
+				{
+				}
+
+				return false;
+			}
+		}
+
 		private static string RegisterTexture(
 	Texture texture,
 	bool forcePixelExport = false)
@@ -1280,13 +1382,14 @@ namespace OpenBve
 					8,
 					rgba.Length);
 
-				string hash;
+				byte[] hashBytes;
 
 				using (SHA256 sha = SHA256.Create())
 				{
-					hash = Convert.ToBase64String(
-						sha.ComputeHash(hashInput));
+					hashBytes = sha.ComputeHash(hashInput);
 				}
+
+				string hash = Convert.ToBase64String(hashBytes);
 
 				lock (TextureLock)
 				{
@@ -1309,14 +1412,46 @@ namespace OpenBve
 					string textureId =
 						"texture_" + NextTextureId++;
 
+					string exportedTexturePath = texturePath;
+					string pixelsBase64 = null;
+
+					if (forcePixelExport)
+					{
+						// Preserve the existing Base64 fallback when explicitly requested.
+						pixelsBase64 = Convert.ToBase64String(rgba);
+					}
+					else
+					{
+						string hashFileName =
+							BitConverter.ToString(hashBytes).Replace("-", "");
+
+						exportedTexturePath = Path.Combine(
+							TextureCacheDirectory,
+							hashFileName + ".png");
+
+						if (!File.Exists(exportedTexturePath))
+						{
+							if (!SaveRgbaTextureAsPng(
+								rgba,
+								width,
+								height,
+								exportedTexturePath))
+							{
+								// Retain the original transfer method if PNG export fails.
+								exportedTexturePath = texturePath;
+								pixelsBase64 = Convert.ToBase64String(rgba);
+							}
+						}
+					}
+
 					var data = new TextureExportData
 					{
 						TextureId = textureId,
 						Width = width,
 						Height = height,
 						PixelFormat = "RGBA8",
-						TexturePath = texturePath,
-						PixelsBase64 = Convert.ToBase64String(rgba),
+						TexturePath = exportedTexturePath,
+						PixelsBase64 = pixelsBase64,
 
 						CurrentFrame = frame,
 						TotalFrames = Math.Max(1, texture.TotalFrames),
@@ -1325,6 +1460,7 @@ namespace OpenBve
 
 					ExportedTextures.Add(textureId, data);
 					TextureHashToId.Add(hash, textureId);
+
 					Dictionary<int, string> registeredFrameIds;
 
 					if (!TextureFrameIds.TryGetValue(texture, out registeredFrameIds))
@@ -1336,7 +1472,6 @@ namespace OpenBve
 					registeredFrameIds[frame] = textureId;
 
 					return textureId;
-
 				}
 			}
 			catch (Exception ex)
