@@ -8,6 +8,7 @@ class AOpenBVEIpcActor;
 class UProceduralMeshComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class FJsonObject;
 
 /**
  * Builds static OpenBVE track objects from the snapshot supplied by AOpenBVEIpcActor.
@@ -72,6 +73,12 @@ private:
     bool bHasImportedSnapshot = false;
     int32 LastProcessedSnapshotRevision = INDEX_NONE;
     int32 LastProcessedTrainSnapshotRevision = INDEX_NONE;
+    // Cached parsed snapshots, retained while textures are loading.
+    TSharedPtr<FJsonObject> CachedSceneryRoot;
+    TSharedPtr<FJsonObject> CachedTrainRoot;
+
+    int32 CachedSceneryRevision = INDEX_NONE;
+    int32 CachedTrainRevision = INDEX_NONE;
     void ImportTrainSnapshot();
 
     void ImportSnapshotFromJson(

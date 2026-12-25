@@ -237,6 +237,21 @@ void AOpenBVEObjectImporter::BeginPlay()
 void AOpenBVEObjectImporter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+
+    // Hide train exterior objects in interior camera modes.
+    if (IsValid(IpcActor) && IpcActor->CameraStateValid)
+    {
+        const bool bShowTrainExterior =
+            !IpcActor->CameraState.bIsInterior;
+
+        for (UProceduralMeshComponent* Component : ImportedTrainComponents)
+        {
+            if (IsValid(Component))
+            {
+                Component->SetVisibility(bShowTrainExterior, true);
+            }
+        }
+    }
     // Process texture responses received by the IPC worker.
 // This runs on the Unreal game thread.
 
@@ -361,15 +376,41 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         return;
     }
 
-    TSharedPtr<FJsonObject> Root;
-    const TSharedRef<TJsonReader<>> Reader =
-        TJsonReaderFactory<>::Create(SnapshotJson);
+    // Select the cache belonging to this snapshot type.
+    TSharedPtr<FJsonObject>& CachedRoot =
+        bTrainSnapshot ? CachedTrainRoot : CachedSceneryRoot;
 
-    if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+    int32& CachedRevision =
+        bTrainSnapshot ? CachedTrainRevision : CachedSceneryRevision;
+
+    const int32 CurrentRevision = bTrainSnapshot
+        ? IpcActor->TrainObjectSnapshotRevision
+        : IpcActor->StaticObjectSnapshotRevision;
+
+    // Parse only when a new snapshot revision arrives.
+    if (!CachedRoot.IsValid() || CachedRevision != CurrentRevision)
     {
-        UE_LOG(LogTemp, Error, TEXT("[OpenBVE Objects] Snapshot JSON could not be parsed."));
-        return;
+        TSharedPtr<FJsonObject> ParsedRoot;
+
+        const TSharedRef<TJsonReader<>> Reader =
+            TJsonReaderFactory<>::Create(SnapshotJson);
+
+        if (!FJsonSerializer::Deserialize(Reader, ParsedRoot) ||
+            !ParsedRoot.IsValid())
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Objects] Snapshot JSON could not be parsed."));
+            return;
+        }
+
+        CachedRoot = MoveTemp(ParsedRoot);
+        CachedRevision = CurrentRevision;
     }
+
+    // Reuse the cached parsed JSON.
+    TSharedPtr<FJsonObject> Root = CachedRoot;
 
     UE_LOG(LogTemp, Warning,
         TEXT("[OpenBVE Objects] Parsing %s snapshot. JSON length: %d"),
@@ -1098,6 +1139,10 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         TEXT("[OpenBVE Objects] Imported %d instances from %d mesh definitions."),
         ImportedInstanceCount,
         ImportedMeshCount);
+
+    // Release the parsed JSON after the snapshot has been imported.
+    CachedRoot.Reset();
+    CachedRevision = INDEX_NONE;
    
     }
     bool AOpenBVEObjectImporter::ParseTextureResponse(
