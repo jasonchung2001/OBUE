@@ -862,7 +862,49 @@ namespace OpenBve
 							System.Diagnostics.Stopwatch writeTimer =
 								System.Diagnostics.Stopwatch.StartNew();
 
+
+							// Existing serialization code above this point
+							// responseJson has already been generated.
+
+							int instancePosition = responseJson.IndexOf(
+								"\"instanceId\":209",
+								StringComparison.Ordinal);
+
+							if (instancePosition >= 0)
+							{
+								int start = Math.Max(0, instancePosition - 100);
+								int length = Math.Min(500, responseJson.Length - start);
+
+								System.IO.File.AppendAllText(
+									System.IO.Path.Combine(
+										System.IO.Path.GetTempPath(),
+										"OpenBVE_Interior_Debug.txt"),
+									"INSTANCE 209:" + Environment.NewLine +
+									responseJson.Substring(start, length) +
+									Environment.NewLine);
+							}
+
+							
+
+							byte[] responseBytes = Encoding.UTF8.GetBytes(responseJson);
+							uint hash = 2166136261;
+
+							foreach (byte b in responseBytes)
+							{
+								hash = (hash ^ b) * 16777619;
+							}
+
+							System.IO.File.AppendAllText(
+								System.IO.Path.Combine(
+									System.IO.Path.GetTempPath(),
+									"OpenBVE_Interior_Debug.txt"),
+								$"{DateTime.Now:HH:mm:ss.fff} | " +
+								$"[IPC HASH] Length={responseBytes.Length} Hash={hash:X8}" +
+								Environment.NewLine);
+
+							// Existing response transmission
 							writer.WriteLine(responseJson);
+							
 
 							double writeMs = writeTimer.Elapsed.TotalMilliseconds;
 
