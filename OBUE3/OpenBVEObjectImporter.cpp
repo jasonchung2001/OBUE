@@ -685,15 +685,46 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         }
     }
 
+    // Collect only mesh IDs referenced by instances in this snapshot.
+    // CachedMeshDefinitions may contain meshes from earlier snapshots that
+    // are not needed by the current train or scenery.
+    TSet<int32> SnapshotMeshIds;
+
+    for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
+    {
+        if (!InstanceValue.IsValid() ||
+            InstanceValue->Type != EJson::Object)
+        {
+            continue;
+        }
+
+        double MeshIdNumber = INDEX_NONE;
+
+        if (InstanceValue->AsObject()->TryGetNumberField(
+            TEXT("meshId"),
+            MeshIdNumber))
+        {
+            SnapshotMeshIds.Add(static_cast<int32>(MeshIdNumber));
+        }
+    }
+
     // ============================================================
-// Request all unique textures referenced by mesh materials.
-// ============================================================
+    // Request unique textures only from meshes used by this snapshot.
+    // ============================================================
 
     if (IsValid(IpcActor))
     {
-        for (const TPair<int32, TSharedPtr<FJsonObject>>& MeshPair : MeshesById)
+        for (const int32 MeshId : SnapshotMeshIds)
         {
-            const TSharedPtr<FJsonObject>& Mesh = MeshPair.Value;
+            const TSharedPtr<FJsonObject>* MeshPtr =
+                MeshesById.Find(MeshId);
+
+            if (!MeshPtr || !MeshPtr->IsValid())
+            {
+                continue;
+            }
+
+            const TSharedPtr<FJsonObject>& Mesh = *MeshPtr;
 
             const TArray<TSharedPtr<FJsonValue>>* Materials =
                 GetArrayField(Mesh, TEXT("materials"));
@@ -713,7 +744,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
                 const TSharedPtr<FJsonObject> Material =
                     MaterialValue->AsObject();
-                
+
                 const TCHAR* TextureFields[] =
                 {
                     TEXT("daytimeTextureId"),
