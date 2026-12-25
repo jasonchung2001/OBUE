@@ -28,5 +28,8 @@ namespace OpenBVESimulationHost.Protocol
 
         [DataMember(Name = "frameInterval")]
         public double FrameInterval { get; set; }
+
+        [DataMember(Name = "texturePath")]
+        public string TexturePath { get; set; }
     }
 }

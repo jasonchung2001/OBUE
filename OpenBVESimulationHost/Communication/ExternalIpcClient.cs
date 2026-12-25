@@ -132,6 +132,8 @@ namespace OpenBVEMigration.Communication
 
         [DataMember(Name = "frameInterval")]
         public double FrameInterval { get; set; }
+        [DataMember(Name = "texturePath")]
+        public string TexturePath { get; set; }
     }
 
     [DataContract]
@@ -431,6 +433,7 @@ namespace OpenBVEMigration.Communication
                 Height = response.Height,
                 PixelFormat = response.PixelFormat,
                 Pixels = response.Pixels,
+                TexturePath = response.TexturePath,
                 CurrentFrame = response.CurrentFrame,
                 TotalFrames = response.TotalFrames,
                 FrameInterval = response.FrameInterval
