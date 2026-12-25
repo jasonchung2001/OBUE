@@ -137,6 +137,9 @@ namespace OpenBVEMigration.Communication
         public double FrameInterval { get; set; }
         [DataMember(Name = "texturePath")]
         public string TexturePath { get; set; }
+
+        [DataMember(Name = "trainObjects")]
+        public StaticObjectSnapshot TrainObjects { get; set; }
     }
 
     [DataContract]
@@ -407,6 +410,36 @@ namespace OpenBVEMigration.Communication
             return snapshot;
             return response.StaticObjects;
         }
+
+        public StaticObjectSnapshot GetTrainObjectSnapshot()
+        {
+            IpcResponse response = SendRequest(new IpcRequest
+            {
+                Type = "getTrainObjectSnapshot"
+            });
+
+            if (response.Status != "ok")
+            {
+                throw new InvalidOperationException(
+                    response.Message ?? "Train object snapshot unavailable.");
+            }
+
+            if (response.TrainObjects == null)
+            {
+                throw new InvalidOperationException(
+                    "OpenBVE returned an empty train object snapshot.");
+            }
+
+            if (response.TrainObjects.Status != "ok")
+            {
+                throw new InvalidOperationException(
+                    "Train object snapshot status: " +
+                    (response.TrainObjects.Status ?? "unknown"));
+            }
+
+            return response.TrainObjects;
+        }
+
 
         public TextureData GetTexture(
     string textureId,

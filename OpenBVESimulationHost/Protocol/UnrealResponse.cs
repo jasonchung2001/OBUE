@@ -21,6 +21,9 @@ namespace OpenBVESimulationHost.Protocol
         [DataMember(Name = "staticObjects")]
         public StaticObjectSnapshot StaticObjects { get; set; }
 
+        [DataMember(Name = "trainObjects")]
+        public StaticObjectSnapshot TrainObjects { get; set; }
+
         [DataMember(Name = "texture")]
         public TextureData Texture { get; set; }
     }

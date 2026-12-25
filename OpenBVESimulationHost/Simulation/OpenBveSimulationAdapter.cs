@@ -24,10 +24,23 @@ namespace OpenBVESimulationHost.Simulation
 
         private void EnsureConnected()
         {
+            Console.WriteLine(
+                "[CONNECTION DEBUG] IsConnected before check: " +
+                client.IsConnected);
+
             if (!client.IsConnected)
             {
+                Console.WriteLine(
+                    "[CONNECTION DEBUG] Attempting connection...");
+
                 client.Connect(5000);
+
+                Console.WriteLine(
+                    "[CONNECTION DEBUG] Connect() returned. IsConnected: " +
+                    client.IsConnected);
             }
+
+            Console.WriteLine("[CONNECTION DEBUG] EnsureConnected completed.");
         }
 
         public void Apply(SimulationCommand command)
@@ -89,6 +102,29 @@ namespace OpenBVESimulationHost.Simulation
 
                 Console.WriteLine(
                     "[SNAPSHOT DEBUG] Snapshot received. " +
+                    "Status: " +
+                    (snapshot == null ? "NULL" : snapshot.Status));
+
+                return snapshot;
+            }
+        }
+        public StaticObjectSnapshot ReadTrainObjectSnapshot()
+        {
+            Console.WriteLine("[TRAIN SNAPSHOT DEBUG] Method called.");
+
+            lock (sync)
+            {
+                Console.WriteLine("[TRAIN SNAPSHOT DEBUG] Acquired sync lock.");
+
+                EnsureConnected();
+
+                Console.WriteLine("[TRAIN SNAPSHOT DEBUG] Connected to OpenBVE.");
+
+                StaticObjectSnapshot snapshot =
+                    client.GetTrainObjectSnapshot();
+
+                Console.WriteLine(
+                    "[TRAIN SNAPSHOT DEBUG] Snapshot received. " +
                     "Status: " +
                     (snapshot == null ? "NULL" : snapshot.Status));
 

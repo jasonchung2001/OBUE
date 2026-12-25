@@ -179,6 +179,18 @@ namespace OpenBVESimulationHost.Transport
                     StaticObjects = snapshot
                 };
             }
+            if (request.Type == "getTrainObjectSnapshot")
+            {
+                StaticObjectSnapshot snapshot =
+                    simulation.ReadTrainObjectSnapshot();
+
+                return new UnrealResponse
+                {
+                    Type = "trainObjectSnapshot",
+                    Status = "ok",
+                    TrainObjects = snapshot
+                };
+            }
 
             if (request.Type == "getTexture")
             {
