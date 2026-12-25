@@ -1245,7 +1245,6 @@ namespace OpenBve
 							CurrentFrame = frame,
 							TotalFrames = Math.Max(1, texture.TotalFrames),
 							FrameInterval = texture.FrameInterval,
-							SourceTexture = texture,
 						};
 
 						ExportedTextures.Add(textureId, data);
@@ -1471,7 +1470,8 @@ namespace OpenBve
 
 						CurrentFrame = frame,
 						TotalFrames = Math.Max(1, texture.TotalFrames),
-						FrameInterval = texture.FrameInterval
+						FrameInterval = texture.FrameInterval,
+						SourceTexture = texture,
 					};
 
 					ExportedTextures.Add(textureId, data);
