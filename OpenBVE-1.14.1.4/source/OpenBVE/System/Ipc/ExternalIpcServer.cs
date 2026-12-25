@@ -1334,7 +1334,9 @@ namespace OpenBve
 					}
 
 					registeredFrameIds[frame] = textureId;
-					
+
+					return textureId;
+
 				}
 			}
 			catch (Exception ex)
@@ -1489,7 +1491,6 @@ namespace OpenBve
 
 				StaticObject prototype = state.Prototype;
 int meshId;
-				int meshId;
 
 				if (!MeshIds.TryGetValue(prototype, out meshId))
 				{
