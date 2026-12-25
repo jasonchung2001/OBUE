@@ -183,7 +183,9 @@ namespace OpenBVESimulationHost.Transport
             if (request.Type == "getTexture")
             {
                 TextureData texture =
-                    simulation.ReadTexture(request.TextureId);
+    simulation.ReadTexture(
+        request.TextureId,
+        request.IncludePixels);
 
                 return new UnrealResponse
                 {

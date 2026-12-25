@@ -96,12 +96,14 @@ namespace OpenBVESimulationHost.Simulation
             }
         }
 
-        public TextureData ReadTexture(string textureId)
+        public TextureData ReadTexture(
+    string textureId,
+    bool includePixels = false)
         {
             lock (sync)
             {
                 EnsureConnected();
-                return client.GetTexture(textureId);
+                return client.GetTexture(textureId, includePixels);
             }
         }
 

@@ -24,6 +24,9 @@ namespace OpenBVEMigration.Communication
         public bool Pressed { get; set; }
         [DataMember(Name = "textureId")]
         public string TextureId { get; set; }
+
+        [DataMember(Name = "includePixels")]
+        public bool IncludePixels { get; set; }
     }
 
     [DataContract]
@@ -405,7 +408,9 @@ namespace OpenBVEMigration.Communication
             return response.StaticObjects;
         }
 
-        public TextureData GetTexture(string textureId)
+        public TextureData GetTexture(
+    string textureId,
+    bool includePixels = false)
         {
             if (string.IsNullOrWhiteSpace(textureId))
             {
@@ -417,7 +422,8 @@ namespace OpenBVEMigration.Communication
             IpcResponse response = SendRequest(new IpcRequest
             {
                 Type = "getTexture",
-                TextureId = textureId
+                TextureId = textureId,
+                IncludePixels = includePixels
             });
 
             if (response.Status != "ok")

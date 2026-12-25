@@ -20,5 +20,8 @@ namespace OpenBVESimulationHost.Protocol
 
         [DataMember(Name = "textureId")]
         public string TextureId { get; set; }
+
+        [DataMember(Name = "includePixels")]
+        public bool IncludePixels { get; set; }
     }
 }
