@@ -250,12 +250,21 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
         }
     }
 
-    if (bImportAutomatically &&
-        IsValid(IpcActor) &&
-        IpcActor->StaticObjectSnapshotReceived &&
-        IpcActor->StaticObjectSnapshotRevision != LastProcessedSnapshotRevision)
+    if (bImportAutomatically && IsValid(IpcActor))
     {
-        ImportSnapshot();
+        // Scenery objects
+        if (IpcActor->StaticObjectSnapshotReceived &&
+            IpcActor->StaticObjectSnapshotRevision != LastProcessedSnapshotRevision)
+        {
+            ImportSnapshot();
+        }
+
+        // Train exterior objects
+        if (IpcActor->TrainObjectSnapshotReceived &&
+            IpcActor->TrainObjectSnapshotRevision != LastProcessedTrainSnapshotRevision)
+        {
+            ImportTrainSnapshot();
+        }
     }
 }
 
@@ -275,6 +284,7 @@ FVector AOpenBVEObjectImporter::ConvertOpenBVENormal(const FVector& Value) const
 
 void AOpenBVEObjectImporter::ClearImportedObjects()
 {
+    // Clear scenery components
     for (UProceduralMeshComponent* Component : ImportedComponents)
     {
         if (IsValid(Component))
@@ -285,10 +295,26 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
 
     ImportedComponents.Reset();
     ImportedComponentsByInstanceId.Reset();
+
+    // Clear train exterior components
+    for (UProceduralMeshComponent* Component : ImportedTrainComponents)
+    {
+        if (IsValid(Component))
+        {
+            Component->DestroyComponent();
+        }
+    }
+
+    ImportedTrainComponents.Reset();
+    ImportedTrainComponentsByInstanceId.Reset();
+
+    // Reset counters and revisions
     ImportedInstanceCount = 0;
     ImportedMeshCount = 0;
     bHasImportedSnapshot = false;
+
     LastProcessedSnapshotRevision = INDEX_NONE;
+    LastProcessedTrainSnapshotRevision = INDEX_NONE;
 }
 
 void AOpenBVEObjectImporter::ImportSnapshot()
@@ -304,10 +330,31 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         false);
 }
 
+void AOpenBVEObjectImporter::ImportTrainSnapshot()
+{
+    if (!IsValid(IpcActor) || IpcActor->TrainObjectSnapshotJson.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning,
+            TEXT("[OpenBVE Train Objects] No train snapshot JSON is available."));
+        return;
+    }
+
+    ImportSnapshotFromJson(
+        IpcActor->TrainObjectSnapshotJson,
+        true);
+}
+
 void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     const FString& SnapshotJson,
     bool bTrainSnapshot)
 {
+    auto& TargetComponents = bTrainSnapshot
+        ? ImportedTrainComponents
+        : ImportedComponents;
+
+    auto& TargetComponentsByInstanceId = bTrainSnapshot
+        ? ImportedTrainComponentsByInstanceId
+        : ImportedComponentsByInstanceId;
     if (SnapshotJson.IsEmpty())
     {
         UE_LOG(LogTemp, Warning, TEXT("[OpenBVE Objects] Snapshot JSON is empty."));
@@ -323,6 +370,15 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         UE_LOG(LogTemp, Error, TEXT("[OpenBVE Objects] Snapshot JSON could not be parsed."));
         return;
     }
+
+    UE_LOG(LogTemp, Warning,
+        TEXT("[OpenBVE Objects] Parsing %s snapshot. JSON length: %d"),
+        bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+        SnapshotJson.Len());
+
+    UE_LOG(LogTemp, Warning,
+        TEXT("[OpenBVE Objects] JSON preview: %s"),
+        *SnapshotJson.Left(2000));
 
     const TCHAR* SnapshotField =
         bTrainSnapshot ? TEXT("trainObjects") : TEXT("staticObjects");

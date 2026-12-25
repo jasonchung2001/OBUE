@@ -107,9 +107,17 @@ private:
 
     bool ParseTextureResponse(const FString& ResponseText);
 
+    // Scenery objects
     UPROPERTY(Transient)
     TArray<TObjectPtr<UProceduralMeshComponent>> ImportedComponents;
+
     TMap<int32, TObjectPtr<UProceduralMeshComponent>> ImportedComponentsByInstanceId;
+
+    // Train exterior objects
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UProceduralMeshComponent>> ImportedTrainComponents;
+
+    TMap<int32, TObjectPtr<UProceduralMeshComponent>> ImportedTrainComponentsByInstanceId;
 
     FVector ConvertOpenBVEPosition(const FVector& Value) const;
     FVector ConvertOpenBVENormal(const FVector& Value) const;
