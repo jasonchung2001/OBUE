@@ -606,6 +606,12 @@ namespace OpenBve
 			{
 				get; set;
 			}
+
+			[DataMember(Name = "trainObjects")]
+			public StaticObjectSnapshot TrainObjects
+			{
+				get; set;
+			}
 			[DataMember(Name = "textureId")]
 			public string TextureId
 			{
@@ -862,7 +868,15 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 				;
 				           }
 
-
+			if (request.Type == "getTrainObjectSnapshot")
+			{
+				return new IpcResponse
+				{
+					Type = "trainObjectSnapshot",
+					Status = "unavailable",
+					TrainObjects = null
+				};
+			}
 			if (request.Type == "getTexture")
 			{
 				TextureExportData texture = GetExportedTexture(request.TextureId);
