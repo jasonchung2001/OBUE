@@ -186,10 +186,11 @@ public:
                     UE_LOG(
                         LogTemp,
                         Display,
-                        TEXT("[OpenBVE IPC] Texture response received: %s (%d characters)."),
-                        *TextureRequest,
-                        TextureResponse.Len()
+                        TEXT("[OpenBVE IPC] Texture response received (%d characters): %s"),
+                        TextureResponse.Len(),
+                        *TextureResponse.Left(500)
                     );
+                    
                 }
                 else
                 {
