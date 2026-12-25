@@ -730,29 +730,152 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
             TMap<int32, FOpenBVESectionBuildData> Sections;
 
-            // Keep the existing face-processing and triangulation code here.
-            // It begins with:
-            //
-            // for (const TSharedPtr<FJsonValue>& FaceValue : *FaceArray)
-            //
-            // and ends after the existing:
-            //
-            // if (Corners.Num() > 4 && (Corners.Num() % 3) == 0)
-            // {
-            //     ...
-            // }
-            // else
-            // {
-            //     ...
-            // }
+        for (const TSharedPtr<FJsonValue>& FaceValue : *FaceArray)
+        {
+            if (!FaceValue.IsValid() || FaceValue->Type != EJson::Object)
+            {
+                continue;
+            }
 
+            TSharedPtr<FJsonObject> Face = FaceValue->AsObject();
+            double MaterialIndexNumber = 0.0;
+            Face->TryGetNumberField(TEXT("materialIndex"), MaterialIndexNumber);
+            const int32 MaterialIndex = static_cast<int32>(MaterialIndexNumber);
+
+            const TArray<TSharedPtr<FJsonValue>>* FaceVertices =
+                GetArrayField(Face, TEXT("vertices"));
+            if (!FaceVertices || FaceVertices->Num() < 3)
+            {
+                continue;
+            }
+
+            FOpenBVESectionBuildData& Section = Sections.FindOrAdd(MaterialIndex);
+
+            struct FCorner
+            {
+                int32 Index = INDEX_NONE;
+                FVector Normal = FVector::UpVector;
+            };
+            TArray<FCorner> Corners;
+
+            for (const TSharedPtr<FJsonValue>& CornerValue : *FaceVertices)
+            {
+                if (!CornerValue.IsValid() || CornerValue->Type != EJson::Object)
+                {
+                    continue;
+                }
+
+                TSharedPtr<FJsonObject> CornerObject = CornerValue->AsObject();
+                double IndexNumber = INDEX_NONE;
+                CornerObject->TryGetNumberField(TEXT("index"), IndexNumber);
+
+                const TArray<TSharedPtr<FJsonValue>>* NormalArray =
+                    GetArrayField(CornerObject, TEXT("normal"));
+
+                FVector Normal = FVector::UpVector;
+                if (NormalArray && NormalArray->Num() >= 3 &&
+                    (*NormalArray)[0].IsValid() &&
+                    (*NormalArray)[1].IsValid() &&
+                    (*NormalArray)[2].IsValid())
+                {
+                    Normal = FVector(
+                        (*NormalArray)[0]->AsNumber(),
+                        (*NormalArray)[1]->AsNumber(),
+                        (*NormalArray)[2]->AsNumber());
+                }
+
+                Corners.Add({ static_cast<int32>(IndexNumber), Normal });
+            }
+
+            // OpenBVE's exported face-corner stream can contain an already-
+            // triangulated list. In that representation each consecutive group
+            // of three corners is an independent triangle (the supplied sample
+            // has 21 corners with the normal changing at each group of three).
+            // Feeding that stream to a triangle fan incorrectly connects distant
+            // triangles and produces large wedge-shaped surfaces.
+            //
+            // Keep ordinary triangles and quads as polygons (a quad is split
+            // into two triangles). For larger streams divisible by three, retain
+            // the explicit triangle grouping. This also preserves per-corner
+            // normals and UVs because each output corner gets its own vertex.
+            auto AppendTriangle = [&] (const FCorner& A, const FCorner& B, const FCorner& C)
+            {
+                FCorner TriangleCorners[3];
+                if (bReverseTriangleWinding)
+                {
+                    TriangleCorners[0] = A;
+                    TriangleCorners[1] = C;
+                    TriangleCorners[2] = B;
+                }
+                else
+                {
+                    TriangleCorners[0] = A;
+                    TriangleCorners[1] = B;
+                    TriangleCorners[2] = C;
+                }
+                for (const FCorner& Corner : TriangleCorners)
+                {
+                    if (!SourceVertices.IsValidIndex(Corner.Index) ||
+                        SourceVertices[Corner.Index].Num() < 3)
+                    {
+                        return; // Reject the whole triangle; never leave partial indices.
+                    }
+                }
+
+                const int32 FirstIndex = Section.Vertices.Num();
+                for (const FCorner& Corner : TriangleCorners)
+                {
+                    AddFaceCorner(
+                        Corner.Index,
+                        SourceVertices,
+                        Corner.Normal,
+                        OpenBVEUnitsToCentimeters,
+                        bInvertOpenBVEHorizontalAxis,
+                        Section.Vertices,
+                        Section.Normals,
+                        Section.UVs,
+                        Section.Tangents,
+                        Section.Colors);
+                }
+
+                if (Section.Vertices.Num() == FirstIndex + 3)
+                {
+                    Section.Triangles.Add(FirstIndex);
+                    Section.Triangles.Add(FirstIndex + 1);
+                    Section.Triangles.Add(FirstIndex + 2);
+                }
+            };
+
+            if (Corners.Num() > 4 && (Corners.Num() % 3) == 0)
+            {
+                // Explicit triangle-list representation: (0,1,2), (3,4,5), ...
+                for (int32 CornerIndex = 0; CornerIndex + 2 < Corners.Num(); CornerIndex += 3)
+                {
+                    AppendTriangle(
+                        Corners[CornerIndex],
+                        Corners[CornerIndex + 1],
+                        Corners[CornerIndex + 2]);
+                }
+            }
+            else
+            {
+                // Normal OpenBVE polygon face: triangle or quad (and any
+                // non-triangle-list polygon) triangulated as a fan.
+                for (int32 Triangle = 1; Triangle + 1 < Corners.Num(); ++Triangle)
+                {
+                    AppendTriangle(
+                        Corners[0],
+                        Corners[Triangle],
+                        Corners[Triangle + 1]);
+                }
+            }
             CachedSections = &SnapshotSectionCache.Add(
                 CurrentMeshId,
                 MoveTemp(Sections));
-        }
+}
 
-        TMap<int32, FOpenBVESectionBuildData>& Sections =
-            *CachedSections;
+TMap<int32, FOpenBVESectionBuildData>& Sections =
+*CachedSections;
 
         UProceduralMeshComponent* ProcMesh = NewObject<UProceduralMeshComponent>(
             this,
