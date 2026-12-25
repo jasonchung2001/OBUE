@@ -878,13 +878,24 @@ Status = Program.Renderer == null ? "unavailable" : "ok",
 
 			if (request.Type == "getTrainObjectSnapshot")
 			{
+				List<ObjectState> objects = GetActiveTrainExteriorObjects();
+
+				StaticObjectSnapshot snapshot =
+					BuildObjectSnapshot(objects, false);
+
+				LogTextureExport(
+	"[TRAIN SNAPSHOT] Active objects: " +
+	objects.Count +
+	" | Meshes: " +
+	snapshot.MeshDefinitions.Count +
+	" | Instances: " +
+	snapshot.Instances.Count);
+
 				return new IpcResponse
 				{
 					Type = "trainObjectSnapshot",
 					Status = "ok",
-					TrainObjects = BuildObjectSnapshot(
-						GetActiveTrainExteriorObjects(),
-						false)
+					TrainObjects = snapshot
 				};
 			}
 			if (request.Type == "getTexture")
