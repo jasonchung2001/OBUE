@@ -251,7 +251,9 @@ public:
         bStopRequested = true;
     }
 
-    void QueueGetTexture(const FString& TextureId)
+    void QueueGetTexture(
+        const FString& TextureId,
+        bool bIncludePixels)
     {
         if (TextureId.IsEmpty())
         {
@@ -259,9 +261,11 @@ public:
         }
 
         FString Request = FString::Printf(
-            TEXT("{\"type\":\"getTexture\",\"textureId\":\"%s\"}\n"),
-            *TextureId
+            TEXT("{\"type\":\"getTexture\",\"textureId\":\"%s\",\"includePixels\":%s}\n"),
+            *TextureId,
+            bIncludePixels ? TEXT("true") : TEXT("false")
         );
+        
 
         TextureRequestQueue.Enqueue(Request);
     }
@@ -579,7 +583,9 @@ void AOpenBVEIpcActor::SetTrainHandles(
 }
 
 
-void AOpenBVEIpcActor::RequestTexture(const FString& TextureId)
+void AOpenBVEIpcActor::RequestTexture(
+    const FString& TextureId,
+    bool bIncludePixels)
 {
     if (Worker == nullptr)
     {
@@ -592,7 +598,7 @@ void AOpenBVEIpcActor::RequestTexture(const FString& TextureId)
         return;
     }
 
-    Worker->QueueGetTexture(TextureId);
+    Worker->QueueGetTexture(TextureId, bIncludePixels);
 }
 
 bool AOpenBVEIpcActor::DequeueTextureResponse(FString& OutResponse)

@@ -212,28 +212,7 @@ namespace
     return true;
 }
 
-        if (ImageFormat == EImageFormat::BMP)
-        {
-            if (!ImageWrapper->GetRaw(
-                ERGBFormat::BGRA,
-                8,
-                OutPixels))
-            {
-                return false;
-            }
-
-            // Convert BGRA to RGBA for Unreal texture creation.
-            for (int32 PixelIndex = 0;
-                PixelIndex + 3 < OutPixels.Num();
-                PixelIndex += 4)
-            {
-                Swap(
-                    OutPixels[PixelIndex],
-                    OutPixels[PixelIndex + 2]);
-            }
-
-            return true;
-        }
+        
 
         return ImageWrapper->GetRaw(
             ERGBFormat::RGBA,
@@ -739,6 +718,12 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                     ParentMaterial = AdditiveMaterialTemplate.Get();
                 }
                 else if (
+                    bUseTextureAlpha &&
+                    IsValid(MaskedDitherMaterialTemplate))
+                {
+                    ParentMaterial = MaskedDitherMaterialTemplate.Get();
+                }
+                else if (
                     (bHasMaterialAlpha || bUseTextureAlpha) &&
                     IsValid(TranslucentMaterialTemplate))
                 {
@@ -944,8 +929,13 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                 SourceMatrix *
                 AxisConversion;
 
-            const FQuat ObjectRotation =
-                FTransform(ConvertedMatrix).GetRotation();
+            FRotator ObjectRotator =
+                FTransform(ConvertedMatrix).Rotator();
+
+            // Correct the reversed pitch direction.
+            ObjectRotator.Pitch *= -1.0;
+
+            const FQuat ObjectRotation = ObjectRotator.Quaternion();
 
             ProcMesh->SetWorldRotation(
                 GetActorQuat() * ObjectRotation);
@@ -1044,7 +1034,7 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         if (!Texture->TryGetStringField(TEXT("textureId"), TextureId) ||
             !Texture->TryGetNumberField(TEXT("width"), WidthNumber) ||
             !Texture->TryGetNumberField(TEXT("height"), HeightNumber) ||
-            !Texture->TryGetStringField(TEXT("pixelFormat"), PixelFormat)
+            !Texture->TryGetStringField(TEXT("pixelFormat"), PixelFormat))
         {
             UE_LOG(
                 LogTemp,
@@ -1060,6 +1050,8 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         Texture->TryGetNumberField(TEXT("frameInterval"), FrameIntervalNumber);
         // TexturePath is optional; processed or generated textures may not have one.
         Texture->TryGetStringField(TEXT("texturePath"), TexturePath);
+        // Base64 pixels are optional for direct file-backed textures.
+        Texture->TryGetStringField(TEXT("pixels"), PixelsBase64);
 
 
         UE_LOG(
@@ -1171,17 +1163,42 @@ void AOpenBVEObjectImporter::ImportSnapshot()
             }
         }
 
-        if (!bLoadedDirectly &&
-            !FBase64::Decode(PixelsBase64, DecodedPixels))
+        if (!bLoadedDirectly)
         {
-            UE_LOG(
-                LogTemp,
-                Error,
-                TEXT("[OpenBVE Textures] Direct loading and Base64 fallback failed: %s"),
-                *TextureId
-            );
+            // Request Base64 pixels if direct file loading failed.
+            if (PixelsBase64.IsEmpty())
+            {
+                if (!FallbackTextureRequestedIds.Contains(TextureId))
+                {
+                    FallbackTextureRequestedIds.Add(TextureId);
 
-            return false;
+                    if (IsValid(IpcActor))
+                    {
+                        IpcActor->RequestTexture(TextureId, true);
+
+                        UE_LOG(
+                            LogTemp,
+                            Warning,
+                            TEXT("[OpenBVE Textures] Direct loading failed; requested Base64 fallback: %s"),
+                            *TextureId
+                        );
+                    }
+                }
+
+                return false;
+            }
+
+            if (!FBase64::Decode(PixelsBase64, DecodedPixels))
+            {
+                UE_LOG(
+                    LogTemp,
+                    Error,
+                    TEXT("[OpenBVE Textures] Base64 fallback decoding failed: %s"),
+                    *TextureId
+                );
+
+                return false;
+            }
         }
 
         

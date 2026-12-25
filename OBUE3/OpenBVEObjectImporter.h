@@ -60,6 +60,9 @@ public:
     TObjectPtr<UMaterialInterface> TranslucentMaterialTemplate = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> MaskedDitherMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
     FName TextureParameterName = TEXT("OpenBVETexture");
 
 protected:
@@ -93,6 +96,7 @@ private:
         const FOpenBVETexturePixels& Pixels);
 
     TSet<FString> RequestedTextureIds;
+    TSet<FString> FallbackTextureRequestedIds;
 
     bool ParseTextureResponse(const FString& ResponseText);
 

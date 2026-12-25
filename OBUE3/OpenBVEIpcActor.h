@@ -192,7 +192,9 @@ public:
     );
 
     UFUNCTION(BlueprintCallable, Category = "OpenBVE|Textures")
-    void RequestTexture(const FString& TextureId);
+    void RequestTexture(
+        const FString& TextureId,
+        bool bIncludePixels = false);
 
     bool DequeueTextureResponse(FString& OutResponse);
 
