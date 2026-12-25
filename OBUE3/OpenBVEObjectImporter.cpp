@@ -1412,30 +1412,7 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
             TexturePath.IsEmpty() ? TEXT("<no direct path>") : *TexturePath
         );
 
-        if (!TexturePath.IsEmpty())
-        {
-            TArray<uint8> DirectPixels;
-            int32 DirectWidth = 0;
-            int32 DirectHeight = 0;
-
-            const bool bLoadedDirectly = LoadImageFileAsRGBA(
-                TexturePath,
-                DirectPixels,
-                DirectWidth,
-                DirectHeight
-            );
-
-            UE_LOG(
-                LogTemp,
-                Display,
-                TEXT("[OpenBVE Direct Texture Test] %s | Success: %s | Size: %dx%d | Bytes: %d"),
-                *TextureId,
-                bLoadedDirectly ? TEXT("Yes") : TEXT("No"),
-                DirectWidth,
-                DirectHeight,
-                DirectPixels.Num()
-            );
-        }
+     
 
         if (TextureId.IsEmpty() ||
             WidthNumber <= 0.0 ||
