@@ -516,6 +516,96 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     const TArray<TSharedPtr<FJsonValue>>* InstanceArray =
         GetArrayField(Snapshot, TEXT("instances"));
 
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("[OpenBVE Interior Trace] TrainSnapshot=%d | Root trainObjects=%d | Snapshot instances=%d | Instance count=%d"),
+        bTrainSnapshot ? 1 : 0,
+        Root.IsValid() && Root->HasField(TEXT("trainObjects")) ? 1 : 0,
+        Snapshot.IsValid() && Snapshot->HasField(TEXT("instances")) ? 1 : 0,
+        InstanceArray ? InstanceArray->Num() : -1
+    );
+
+    if (bTrainSnapshot && InstanceArray && InstanceArray->Num() > 0)
+    {
+        int32 FieldsPresent = 0;
+        int32 BooleanReadsSuccessful = 0;
+        int32 InteriorTrueCount = 0;
+
+        int32 FirstInteriorIndex = INDEX_NONE;
+        int32 FirstInteriorInstanceId = INDEX_NONE;
+        int32 FirstInteriorMeshId = INDEX_NONE;
+
+        for (int32 Index = 0; Index < InstanceArray->Num(); ++Index)
+        {
+            if (!(*InstanceArray)[Index].IsValid())
+            {
+                continue;
+            }
+
+            const TSharedPtr<FJsonObject> Instance =
+                (*InstanceArray)[Index]->AsObject();
+
+            if (!Instance.IsValid())
+            {
+                continue;
+            }
+
+            if (Instance->HasField(TEXT("isInterior")))
+            {
+                ++FieldsPresent;
+            }
+
+            bool bIsInterior = false;
+
+            if (Instance->TryGetBoolField(
+                TEXT("isInterior"),
+                bIsInterior))
+            {
+                ++BooleanReadsSuccessful;
+
+                if (bIsInterior)
+                {
+                    ++InteriorTrueCount;
+
+                    if (FirstInteriorIndex == INDEX_NONE)
+                    {
+                        FirstInteriorIndex = Index;
+
+                        double InstanceId = -1;
+                        double MeshId = -1;
+
+                        Instance->TryGetNumberField(
+                            TEXT("instanceId"),
+                            InstanceId);
+
+                        Instance->TryGetNumberField(
+                            TEXT("meshId"),
+                            MeshId);
+
+                        FirstInteriorInstanceId =
+                            static_cast<int32>(InstanceId);
+
+                        FirstInteriorMeshId =
+                            static_cast<int32>(MeshId);
+                    }
+                }
+            }
+        }
+
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE Interior Trace] Train instances=%d | Fields present=%d | Boolean reads=%d | Interior true=%d | First interior index=%d | InstanceId=%d | MeshId=%d"),
+            InstanceArray->Num(),
+            FieldsPresent,
+            BooleanReadsSuccessful,
+            InteriorTrueCount,
+            FirstInteriorIndex,
+            FirstInteriorInstanceId,
+            FirstInteriorMeshId
+        );
+    }
     if (!MeshArray || !InstanceArray)
     {
         UE_LOG(LogTemp, Error,
@@ -646,6 +736,10 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     const double SnapshotBuildStartSeconds = FPlatformTime::Seconds();
     TSet<int32> SnapshotInstanceIds;
 
+    int32 InteriorInstancesInSnapshot = 0;
+    int32 ExistingInteriorInstances = 0;
+    int32 NewlyCreatedInteriorComponents = 0;
+
     // Build each mesh's converted geometry only once per snapshot.
     TMap<int32, TMap<int32, FOpenBVESectionBuildData>>
         SnapshotSectionCache;
@@ -653,6 +747,10 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     // Reuse material instances for repeated mesh/material combinations.
     TMap<FIntPoint, TObjectPtr<UMaterialInstanceDynamic>>
         SnapshotMaterialCache;
+
+    int32 InteriorFieldPresentCount = 0;
+    int32 InteriorBoolReadCount = 0;
+    int32 InteriorTrueCount = 0;
 
     for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
     {
@@ -667,12 +765,28 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         double InstanceIdNumber = INDEX_NONE;
 
         bool bIsInterior = false;
+        bool bInteriorFieldRead = false;
 
-        if (bTrainSnapshot)
+        if (bTrainSnapshot && Instance.IsValid())
         {
-            Instance->TryGetBoolField(
+            if (Instance->HasField(TEXT("isInterior")))
+            {
+                ++InteriorFieldPresentCount;
+            }
+
+            bInteriorFieldRead = Instance->TryGetBoolField(
                 TEXT("isInterior"),
                 bIsInterior);
+
+            if (bInteriorFieldRead)
+            {
+                ++InteriorBoolReadCount;
+            }
+
+            if (bIsInterior)
+            {
+                ++InteriorTrueCount;
+            }
         }
 
         if (!Instance.IsValid() ||
@@ -687,8 +801,18 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         SnapshotInstanceIds.Add(InstanceId);
 
+        if (bTrainSnapshot && bIsInterior)
+        {
+            ++InteriorInstancesInSnapshot;
+        }
+
         if (TargetComponentsByInstanceId.Contains(InstanceId))
         {
+            if (bTrainSnapshot && bIsInterior)
+            {
+                ++ExistingInteriorInstances;
+            }
+
             continue;
         }
 
@@ -1241,6 +1365,7 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
         if (bTrainSnapshot && bIsInterior)
         {
             ImportedTrainInteriorComponents.Add(ProcMesh);
+            ++NewlyCreatedInteriorComponents;
         }
 
         TargetComponentsByInstanceId.Add(
@@ -1251,7 +1376,17 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
     }
 
     TArray<int32> RemovedInstanceIds;
-
+    if (bTrainSnapshot)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE Interior JSON] Fields present: %d | "
+                "Boolean reads successful: %d | True values: %d"),
+            InteriorFieldPresentCount,
+            InteriorBoolReadCount,
+            InteriorTrueCount);
+    }
     for (const TPair<int32, TObjectPtr<UProceduralMeshComponent>>& Pair
         : TargetComponentsByInstanceId)
     {
@@ -1279,6 +1414,24 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
     }
 
     ImportedInstanceCount = TargetComponentsByInstanceId.Num();
+    if (bTrainSnapshot)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT(
+                "[OpenBVE Interior Debug] "
+                "Snapshot interior instances: %d | "
+                "Already existing: %d | "
+                "Newly registered: %d | "
+                "Interior components currently registered: %d"
+            ),
+            InteriorInstancesInSnapshot,
+            ExistingInteriorInstances,
+            NewlyCreatedInteriorComponents,
+            ImportedTrainInteriorComponents.Num()
+        );
+    }
 
     ImportedMeshCount = MeshesById.Num();
     bHasImportedSnapshot = true;
