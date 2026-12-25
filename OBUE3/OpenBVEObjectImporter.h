@@ -81,6 +81,7 @@ private:
     // Cached parsed snapshots, retained while textures are loading.
     TSharedPtr<FJsonObject> CachedSceneryRoot;
     TSharedPtr<FJsonObject> CachedTrainRoot;
+    TMap<int32, TSharedPtr<FJsonObject>> CachedMeshDefinitions;
 
     int32 CachedSceneryRevision = INDEX_NONE;
     int32 CachedTrainRevision = INDEX_NONE;

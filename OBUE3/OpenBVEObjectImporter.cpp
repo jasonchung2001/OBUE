@@ -481,9 +481,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
         SnapshotJson.Len());
 
-    UE_LOG(LogTemp, Warning,
-        TEXT("[OpenBVE Objects] JSON preview: %s"),
-        *SnapshotJson.Left(2000));
+   
 
     const TCHAR* SnapshotField =
         bTrainSnapshot ? TEXT("trainObjects") : TEXT("staticObjects");
@@ -513,7 +511,9 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         return;
     }
 
-    TMap<int32, TSharedPtr<FJsonObject>> MeshesById;
+    TMap<int32, TSharedPtr<FJsonObject>> MeshesById =
+        CachedMeshDefinitions;
+
     for (const TSharedPtr<FJsonValue>& MeshValue : *MeshArray)
     {
         if (!MeshValue.IsValid() || MeshValue->Type != EJson::Object)
@@ -523,9 +523,14 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         TSharedPtr<FJsonObject> Mesh = MeshValue->AsObject();
         double MeshIdNumber = INDEX_NONE;
-        if (Mesh.IsValid() && Mesh->TryGetNumberField(TEXT("meshId"), MeshIdNumber))
+
+        if (Mesh.IsValid() &&
+            Mesh->TryGetNumberField(TEXT("meshId"), MeshIdNumber))
         {
-            MeshesById.Add(static_cast<int32>(MeshIdNumber), Mesh);
+            const int32 MeshId = static_cast<int32>(MeshIdNumber);
+
+            CachedMeshDefinitions.Add(MeshId, Mesh);
+            MeshesById.Add(MeshId, Mesh);
         }
     }
 
