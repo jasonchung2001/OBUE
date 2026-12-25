@@ -585,12 +585,34 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     }
     // Wait until all requested textures have been decoded.
 // This allows material selection to use their actual alpha data.
+    int32 MissingTextureCount = 0;
+
     for (const FString& TextureId : RequestedTextureIds)
     {
         if (!DecodedTextures.Contains(TextureId))
         {
-            return;
+            if (MissingTextureCount < 10)
+            {
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("[OpenBVE Textures] Still waiting for: %s"),
+                    *TextureId);
+            }
+
+            ++MissingTextureCount;
         }
+    }
+
+    if (MissingTextureCount > 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE Textures] Waiting for %d textures."),
+            MissingTextureCount);
+
+        return;
     }
 
     TSet<int32> SnapshotInstanceIds;
