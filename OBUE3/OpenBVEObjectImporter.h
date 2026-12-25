@@ -129,9 +129,14 @@ private:
 
     TMap<int32, TObjectPtr<UProceduralMeshComponent>> ImportedComponentsByInstanceId;
 
-    // Train exterior objects
+    
+    // Train objects
     UPROPERTY(Transient)
     TArray<TObjectPtr<UProceduralMeshComponent>> ImportedTrainComponents;
+
+    // Train interior objects
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UProceduralMeshComponent>> ImportedTrainInteriorComponents;
 
     TMap<int32, TObjectPtr<UProceduralMeshComponent>> ImportedTrainComponentsByInstanceId;
 

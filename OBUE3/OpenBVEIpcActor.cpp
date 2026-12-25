@@ -176,7 +176,12 @@ public:
                 FTCHARToUTF8 Converted(*TextureRequest);
 
                 FString TextureResponse;
-
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("[OpenBVE IPC DEBUG] Sending texture request to host: %s"),
+                    *TextureRequest
+                );
                 if (SendRequest(
                     Converted.Get(),
                     TextureResponse))
@@ -268,12 +273,7 @@ public:
                 {
                     TrainObjectSnapshotQueue.Enqueue(TrainSnapshotResponse);
 
-                    UE_LOG(
-                        LogTemp,
-                        Display,
-                        TEXT("[OpenBVE IPC] Train snapshot JSON: %s"),
-                        *TrainSnapshotResponse
-                    );
+                    
 
                     UE_LOG(
                         LogTemp,

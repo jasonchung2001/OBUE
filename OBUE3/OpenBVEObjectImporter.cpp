@@ -239,16 +239,26 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
     Super::Tick(DeltaTime);
 
     // Hide train exterior objects in interior camera modes.
+    // Show interior train objects only in interior camera modes,
+// and exterior train objects only in exterior camera modes.
     if (IsValid(IpcActor) && IpcActor->CameraStateValid)
     {
-        const bool bShowTrainExterior =
-            !IpcActor->CameraState.bIsInterior;
+        const bool bIsInteriorCamera =
+            IpcActor->CameraState.bIsInterior;
 
         for (UProceduralMeshComponent* Component : ImportedTrainComponents)
         {
             if (IsValid(Component))
             {
-                Component->SetVisibility(bShowTrainExterior, true);
+                const bool bIsInteriorComponent =
+                    ImportedTrainInteriorComponents.Contains(Component);
+
+                const bool bShouldBeVisible =
+                    bIsInteriorCamera
+                    ? bIsInteriorComponent
+                    : !bIsInteriorComponent;
+
+                Component->SetVisibility(bShouldBeVisible, true);
             }
         }
     }
@@ -360,8 +370,9 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
         }
     }
 
-    ImportedComponents.Reset();
-    ImportedComponentsByInstanceId.Reset();
+    ImportedTrainComponents.Reset();
+    ImportedTrainInteriorComponents.Reset();
+    ImportedTrainComponentsByInstanceId.Reset();
 
     // Clear train exterior components
     for (UProceduralMeshComponent* Component : ImportedTrainComponents)
@@ -629,6 +640,15 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         double MeshIdNumber = INDEX_NONE;
         double InstanceIdNumber = INDEX_NONE;
+
+        bool bIsInterior = false;
+
+        if (bTrainSnapshot)
+        {
+            Instance->TryGetBoolField(
+                TEXT("isInterior"),
+                bIsInterior);
+        }
 
         if (!Instance.IsValid() ||
             !Instance->TryGetNumberField(TEXT("meshId"), MeshIdNumber) ||
@@ -1162,6 +1182,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         TargetComponents.Add(ProcMesh);
 
+        if (bTrainSnapshot && bIsInterior)
+        {
+            ImportedTrainInteriorComponents.Add(ProcMesh);
+        }
+
         TargetComponentsByInstanceId.Add(
             static_cast<int32>(InstanceIdNumber),
             ProcMesh);
@@ -1188,7 +1213,10 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         if (Component && IsValid(Component->Get()))
         {
             Component->Get()->DestroyComponent();
-            TargetComponents.Remove(Component->Get());
+            if (bTrainSnapshot)
+            {
+                ImportedTrainInteriorComponents.Remove(Component->Get());
+            }
         }
 
         TargetComponentsByInstanceId.Remove(InstanceId);
