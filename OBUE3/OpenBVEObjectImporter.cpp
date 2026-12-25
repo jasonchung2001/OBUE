@@ -856,18 +856,92 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         if (TObjectPtr<UProceduralMeshComponent>* ExistingComponent =
             TargetComponentsByInstanceId.Find(InstanceId))
         {
-            if (bTrainSnapshot && IsValid(ExistingComponent->Get()))
+            if (IsValid(ExistingComponent->Get()))
             {
                 UProceduralMeshComponent* Component = ExistingComponent->Get();
 
-                if (bIsInterior)
+                // Update the existing component's position from the latest snapshot.
+                // This is important because train objects move between snapshots.
+                TArray<double> PositionValues;
+
+                if (ReadNumberArray(
+                    Instance,
+                    TEXT("worldPosition"),
+                    PositionValues) &&
+                    PositionValues.Num() >= 3)
                 {
-                    ImportedTrainInteriorComponents.AddUnique(Component);
-                    ++ExistingInteriorInstances;
+                    const FVector OpenBVEPosition(
+                        PositionValues[0],
+                        PositionValues[1],
+                        PositionValues[2]);
+
+                    Component->SetWorldLocation(
+                        GetActorTransform().TransformPosition(
+                            ConvertOpenBVEPosition(OpenBVEPosition)));
                 }
-                else
+
+                // Update the existing component's rotation.
+                TArray<double> ModelMatrixValues;
+
+                if (ReadNumberArray(
+                    Instance,
+                    TEXT("modelMatrix"),
+                    ModelMatrixValues) &&
+                    ModelMatrixValues.Num() >= 16)
                 {
-                    ImportedTrainInteriorComponents.Remove(Component);
+                    FMatrix SourceMatrix = FMatrix::Identity;
+
+                    for (int32 Row = 0; Row < 4; ++Row)
+                    {
+                        for (int32 Column = 0; Column < 4; ++Column)
+                        {
+                            SourceMatrix.M[Row][Column] =
+                                ModelMatrixValues[Row * 4 + Column];
+                        }
+                    }
+
+                    // Position is handled separately through worldPosition.
+                    SourceMatrix.M[3][0] = 0.0;
+                    SourceMatrix.M[3][1] = 0.0;
+                    SourceMatrix.M[3][2] = 0.0;
+
+                    // OpenBVE (X,Y,Z) -> Unreal (Z,-X,Y).
+                    const FMatrix AxisConversion(
+                        FPlane(0, -1, 0, 0),
+                        FPlane(0, 0, 1, 0),
+                        FPlane(1, 0, 0, 0),
+                        FPlane(0, 0, 0, 1));
+
+                    const FMatrix ConvertedMatrix =
+                        AxisConversion.GetTransposed() *
+                        SourceMatrix *
+                        AxisConversion;
+
+                    FRotator ObjectRotator =
+                        FTransform(ConvertedMatrix).Rotator();
+
+                    // Correct the reversed pitch direction.
+                    ObjectRotator.Pitch *= -1.0;
+
+                    const FQuat ObjectRotation =
+                        ObjectRotator.Quaternion();
+
+                    Component->SetWorldRotation(
+                        GetActorQuat() * ObjectRotation);
+                }
+
+                // Keep the existing interior/exterior classification.
+                if (bTrainSnapshot)
+                {
+                    if (bIsInterior)
+                    {
+                        ImportedTrainInteriorComponents.AddUnique(Component);
+                        ++ExistingInteriorInstances;
+                    }
+                    else
+                    {
+                        ImportedTrainInteriorComponents.Remove(Component);
+                    }
                 }
             }
 
