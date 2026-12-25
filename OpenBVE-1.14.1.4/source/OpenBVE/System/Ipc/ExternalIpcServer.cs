@@ -454,7 +454,12 @@ namespace OpenBve
 {
 	get; set;
 }
-			
+			[DataMember(Name = "isInterior")]
+			public bool IsInterior
+			{
+				get; set;
+			}
+
 		}
 
 		[DataContract]
@@ -793,6 +798,7 @@ namespace OpenBve
 		}
 
 
+
 		private static IpcResponse HandleRequest(IpcRequest request)
 		{
 			if (request == null || string.IsNullOrEmpty(request.Type))
@@ -852,53 +858,43 @@ namespace OpenBve
 					TrainLength = state.TrainLength,
 					trackPositionMeters = state.TrackPositionMeters,
 					TrackIndex = state.TrackIndex,
-
 					WorldX = state.WorldX,
 					WorldY = state.WorldY,
 					WorldZ = state.WorldZ,
-
 					DirectionX = state.DirectionX,
 					DirectionY = state.DirectionY,
 					DirectionZ = state.DirectionZ,
-
 					UpX = state.UpX,
 					UpY = state.UpY,
 					UpZ = state.UpZ,
-
 					Cars = state.Cars ?? new List<CarWorldState>(),
 					Camera = cameraState,
 				};
 			}
 
 			if (request.Type == "getStaticObjectSnapshot")
-				           {
-				               return new IpcResponse
-				               {
+			{
+				return new IpcResponse
+				{
 					Type = "staticObjectSnapshot",
-Status = Program.Renderer == null ? "unavailable" : "ok",
-								   StaticObjects = Program.Renderer == null
-	? null
-	: BuildObjectSnapshot(
-		Program.Renderer.StaticObjectStates,
-		true)
-							   }
-				;
-				           }
+					Status = Program.Renderer == null ? "unavailable" : "ok",
+					StaticObjects = Program.Renderer == null
+						? null
+						: BuildObjectSnapshot(
+							Program.Renderer.StaticObjectStates,
+							true)
+				};
+			}
 
 			if (request.Type == "getTrainObjectSnapshot")
 			{
-				List<ObjectState> objects = GetActiveTrainExteriorObjects();
+				HashSet<ObjectState> interiorObjects;
+
+				List<ObjectState> objects =
+					GetActiveTrainObjects(out interiorObjects);
 
 				StaticObjectSnapshot snapshot =
-					BuildObjectSnapshot(objects, false);
-
-				LogTextureExport(
-	"[TRAIN SNAPSHOT] Active objects: " +
-	objects.Count +
-	" | Meshes: " +
-	snapshot.MeshDefinitions.Count +
-	" | Instances: " +
-	snapshot.Instances.Count);
+					BuildObjectSnapshot(objects, false, interiorObjects);
 
 				return new IpcResponse
 				{
@@ -907,6 +903,7 @@ Status = Program.Renderer == null ? "unavailable" : "ok",
 					TrainObjects = snapshot
 				};
 			}
+
 			if (request.Type == "getTexture")
 			{
 				TextureExportData texture = GetExportedTexture(request.TextureId);
@@ -927,26 +924,21 @@ Status = Program.Renderer == null ? "unavailable" : "ok",
 				{
 					Type = "texture",
 					Status = "ok",
-
 					TextureId = texture.TextureId,
 					Width = texture.Width,
 					Height = texture.Height,
 					PixelFormat = texture.PixelFormat,
 					Pixels =
-	request.IncludePixels ||
-	string.IsNullOrEmpty(texture.TexturePath)
-		? texture.PixelsBase64
-		: null,
-
+						request.IncludePixels ||
+						string.IsNullOrEmpty(texture.TexturePath)
+							? texture.PixelsBase64
+							: null,
 					TexturePath = texture.TexturePath,
-
-
 					CurrentFrame = texture.CurrentFrame,
 					TotalFrames = texture.TotalFrames,
 					FrameInterval = texture.FrameInterval
 				};
 			}
-
 
 			if (request.Type == "control")
 			{
@@ -959,7 +951,7 @@ Status = Program.Renderer == null ? "unavailable" : "ok",
 						Type = "error",
 						Status = "error",
 						Message = "Unsupported control command: [" +
-	(request.Command ?? "<null>") + "]"
+							(request.Command ?? "<null>") + "]"
 					};
 				}
 
@@ -974,7 +966,6 @@ Status = Program.Renderer == null ? "unavailable" : "ok",
 				};
 			}
 
-
 			return new IpcResponse
 			{
 				Type = "error",
@@ -982,7 +973,6 @@ Status = Program.Renderer == null ? "unavailable" : "ok",
 				Message = "Unknown request type"
 			};
 		}
-
 
 		private static string RegisterTexture(Texture texture)
 		{
@@ -1220,9 +1210,11 @@ Status = Program.Renderer == null ? "unavailable" : "ok",
 			}
 		}
 
-		private static List<ObjectState> GetActiveTrainExteriorObjects()
+		private static List<ObjectState> GetActiveTrainObjects(
+	out HashSet<ObjectState> interiorObjects)
 		{
 			var result = new List<ObjectState>();
+			interiorObjects = new HashSet<ObjectState>();
 
 			var train = TrainManagerBase.PlayerTrain;
 
@@ -1233,39 +1225,73 @@ Status = Program.Renderer == null ? "unavailable" : "ok",
 
 			foreach (var car in train.Cars)
 			{
-				if (car == null ||
-					!car.CarSections.TryGetValue(
-						CarSectionType.Exterior,
-						out CarSection section) ||
-					section == null ||
-					section.Groups == null ||
-					section.Groups.Length == 0)
+				if (car == null)
 				{
 					continue;
 				}
 
-				// Group 0 is always active.
-				AddGroupObjects(result, section.Groups[0]);
+				AddCarSectionObjects(
+					result,
+					interiorObjects,
+					car,
+					CarSectionType.Exterior,
+					false);
 
-				// Only the currently selected additional group is active.
-				int additionalGroup = section.CurrentAdditionalGroup + 1;
-
-				if (additionalGroup >= 0 &&
-					additionalGroup < section.Groups.Length &&
-					additionalGroup != 0)
-				{
-					AddGroupObjects(
-						result,
-						section.Groups[additionalGroup]);
-				}
+				AddCarSectionObjects(
+					result,
+					interiorObjects,
+					car,
+					CarSectionType.Interior,
+					true);
 			}
 
 			return result;
 		}
 
+		private static void AddCarSectionObjects(
+			List<ObjectState> result,
+			HashSet<ObjectState> interiorObjects,
+			CarBase car,
+			CarSectionType sectionType,
+			bool isInterior)
+		{
+			if (!car.CarSections.TryGetValue(
+				sectionType,
+				out CarSection section) ||
+				section == null ||
+				section.Groups == null ||
+				section.Groups.Length == 0)
+			{
+				return;
+			}
+
+			// Group 0 is always active.
+			AddGroupObjects(
+				result,
+				interiorObjects,
+				section.Groups[0],
+				isInterior);
+
+			// Only the currently selected additional group is active.
+			int additionalGroup = section.CurrentAdditionalGroup + 1;
+
+			if (additionalGroup >= 0 &&
+				additionalGroup < section.Groups.Length &&
+				additionalGroup != 0)
+			{
+				AddGroupObjects(
+					result,
+					interiorObjects,
+					section.Groups[additionalGroup],
+					isInterior);
+			}
+		}
+
 		private static void AddGroupObjects(
 			List<ObjectState> result,
-			ElementsGroup group)
+			HashSet<ObjectState> interiorObjects,
+			ElementsGroup group,
+			bool isInterior)
 		{
 			if (group == null || group.Elements == null)
 			{
@@ -1286,12 +1312,18 @@ Status = Program.Renderer == null ? "unavailable" : "ok",
 					state.Prototype.Mesh != null)
 				{
 					result.Add(state);
+
+					if (isInterior)
+					{
+						interiorObjects.Add(state);
+					}
 				}
 			}
 		}
 		private static StaticObjectSnapshot BuildObjectSnapshot(
 	IEnumerable<ObjectState> states,
-	bool onlyVisible)
+	bool onlyVisible,
+	HashSet<ObjectState> interiorObjects = null)
 		{
 			var result = new StaticObjectSnapshot
            {
@@ -1439,8 +1471,11 @@ ModelMatrix = new[] {
 StartingDistance = state.StartingDistance,
 EndingDistance = state.EndingDistance,
 DaytimeNighttimeBlend = state.DaytimeNighttimeBlend,
-DisableShadowCasting = state.DisableShadowCasting
-               });
+DisableShadowCasting = state.DisableShadowCasting,
+IsInterior =
+	interiorObjects != null &&
+	interiorObjects.Contains(state),
+				});
            }
 
            return result;
