@@ -102,6 +102,7 @@ private:
 
     UPROPERTY(Transient)
     TArray<TObjectPtr<UProceduralMeshComponent>> ImportedComponents;
+    TMap<int32, TObjectPtr<UProceduralMeshComponent>> ImportedComponentsByInstanceId;
 
     FVector ConvertOpenBVEPosition(const FVector& Value) const;
     FVector ConvertOpenBVENormal(const FVector& Value) const;

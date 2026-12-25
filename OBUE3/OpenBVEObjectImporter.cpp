@@ -282,6 +282,7 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
     }
 
     ImportedComponents.Reset();
+    ImportedComponentsByInstanceId.Reset();
     ImportedInstanceCount = 0;
     ImportedMeshCount = 0;
     bHasImportedSnapshot = false;
@@ -420,7 +421,9 @@ void AOpenBVEObjectImporter::ImportSnapshot()
             return;
         }
     }
-    ClearImportedObjects();
+
+    TSet<int32> SnapshotInstanceIds;
+
 
     for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
     {
@@ -430,9 +433,23 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         }
 
         TSharedPtr<FJsonObject> Instance = InstanceValue->AsObject();
+
         double MeshIdNumber = INDEX_NONE;
+        double InstanceIdNumber = INDEX_NONE;
+
         if (!Instance.IsValid() ||
-            !Instance->TryGetNumberField(TEXT("meshId"), MeshIdNumber))
+            !Instance->TryGetNumberField(TEXT("meshId"), MeshIdNumber) ||
+            !Instance->TryGetNumberField(TEXT("instanceId"), InstanceIdNumber))
+        {
+            continue;
+        }
+
+        const int32 InstanceId =
+            static_cast<int32>(InstanceIdNumber);
+
+        SnapshotInstanceIds.Add(InstanceId);
+
+        if (ImportedComponentsByInstanceId.Contains(InstanceId))
         {
             continue;
         }
@@ -951,8 +968,40 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         }
 
         ImportedComponents.Add(ProcMesh);
+
+        ImportedComponentsByInstanceId.Add(
+            static_cast<int32>(InstanceIdNumber),
+            ProcMesh);
+
         ++ImportedInstanceCount;
     }
+
+    TArray<int32> RemovedInstanceIds;
+
+    for (const TPair<int32, TObjectPtr<UProceduralMeshComponent>>& Pair
+        : ImportedComponentsByInstanceId)
+    {
+        if (!SnapshotInstanceIds.Contains(Pair.Key))
+        {
+            RemovedInstanceIds.Add(Pair.Key);
+        }
+    }
+
+    for (int32 InstanceId : RemovedInstanceIds)
+    {
+        TObjectPtr<UProceduralMeshComponent>* Component =
+            ImportedComponentsByInstanceId.Find(InstanceId);
+
+        if (Component && IsValid(Component->Get()))
+        {
+            Component->Get()->DestroyComponent();
+            ImportedComponents.Remove(Component->Get());
+        }
+
+        ImportedComponentsByInstanceId.Remove(InstanceId);
+    }
+
+    ImportedInstanceCount = ImportedComponentsByInstanceId.Num();
 
     ImportedMeshCount = MeshesById.Num();
     bHasImportedSnapshot = true;

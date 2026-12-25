@@ -32,6 +32,8 @@ public:
             L"\\\\.\\pipe\\OpenBVE.Unreal";
 
         HANDLE Handle = INVALID_HANDLE_VALUE;
+        double LastSnapshotRequestTime = FPlatformTime::Seconds();
+
 
         while (!bStopRequested)
         {
@@ -227,7 +229,38 @@ public:
             }
 
             ResponseQueue.Enqueue(StateResponse);
+            // Refresh the visible static-object snapshot every 0.5 seconds.
+            const double CurrentTime = FPlatformTime::Seconds();
 
+            if (CurrentTime - LastSnapshotRequestTime >= 0.5)
+            {
+                FString UpdatedSnapshotResponse;
+
+                if (SendRequest(
+                    "{\"type\":\"getStaticObjectSnapshot\"}\n",
+                    UpdatedSnapshotResponse))
+                {
+                    StaticObjectSnapshotQueue.Enqueue(
+                        UpdatedSnapshotResponse);
+
+                    UE_LOG(
+                        LogTemp,
+                        Display,
+                        TEXT("[OpenBVE IPC] Updated static-object snapshot received (%d characters)."),
+                        UpdatedSnapshotResponse.Len()
+                    );
+                }
+                else
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[OpenBVE IPC] Updated static-object snapshot request failed.")
+                    );
+                }
+
+                LastSnapshotRequestTime = CurrentTime;
+            }
             // Wait approximately 100 milliseconds.
 
             for (int32 i = 0; i < 10 && !bStopRequested; i++)
@@ -526,6 +559,7 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
     {
         StaticObjectSnapshotJson = SnapshotResponse;
         StaticObjectSnapshotReceived = true;
+        ++StaticObjectSnapshotRevision;
     }
 }
 

@@ -181,7 +181,8 @@ public:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
     bool StaticObjectSnapshotReceived = false;
-
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
+    int32 StaticObjectSnapshotRevision = 0;
     // Send desired handle positions to OpenBVE.
 
     UFUNCTION(BlueprintCallable, Category = "OpenBVE|Controls")
