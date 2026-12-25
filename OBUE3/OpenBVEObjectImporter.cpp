@@ -546,6 +546,41 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             const TSharedPtr<FJsonObject> Instance =
                 (*InstanceArray)[Index]->AsObject();
 
+            if (bTrainSnapshot && Index == 209 && Instance.IsValid())
+            {
+                FString FieldNames;
+
+                for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Instance->Values)
+                {
+                    if (!FieldNames.IsEmpty())
+                    {
+                        FieldNames += TEXT(", ");
+                    }
+
+                    FieldNames += Pair.Key;
+                }
+
+                FString InteriorValue;
+                FString UpperInteriorValue;
+
+                const bool bLowerFound =
+                    Instance->TryGetStringField(TEXT("isInterior"), InteriorValue);
+
+                const bool bUpperFound =
+                    Instance->TryGetStringField(TEXT("IsInterior"), UpperInteriorValue);
+
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("[OpenBVE Interior Fields] Index=209 | Keys=[%s] | lower found=%d value=%s | upper found=%d value=%s"),
+                    *FieldNames,
+                    bLowerFound ? 1 : 0,
+                    *InteriorValue,
+                    bUpperFound ? 1 : 0,
+                    *UpperInteriorValue
+                );
+            }
+
             if (!Instance.IsValid())
             {
                 continue;

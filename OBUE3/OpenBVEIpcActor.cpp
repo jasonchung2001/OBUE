@@ -267,6 +267,32 @@ public:
                 // Request the player's train exterior-object snapshot.
                 FString TrainSnapshotResponse;
 
+
+                const FString DebugNeedle = TEXT("\"instanceId\":209");
+                const int32 DebugPosition = TrainSnapshotResponse.Find(DebugNeedle);
+
+                const int32 InteriorTruePosition =
+                    TrainSnapshotResponse.Find(TEXT("\"isInterior\":true"));
+
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("[OpenBVE IPC Interior] Response length=%d | Instance 209 position=%d | isInterior true position=%d"),
+                    TrainSnapshotResponse.Len(),
+                    DebugPosition,
+                    InteriorTruePosition
+                );
+
+                if (DebugPosition != INDEX_NONE)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[OpenBVE IPC Interior] Instance 209 raw JSON: %s"),
+                        *TrainSnapshotResponse.Mid(DebugPosition, 500)
+                    );
+                }
+
                 if (SendRequest(
                     "{\"type\":\"getTrainObjectSnapshot\"}\n",
                     TrainSnapshotResponse))
@@ -812,59 +838,50 @@ bool AOpenBVEIpcActor::ParseStateResponse(
     const TSharedPtr<FJsonObject>* CameraObject = nullptr;
 
     if (State->TryGetObjectField(
-        TEXT("Camera"),
+        TEXT("camera"),
         CameraObject)
         && CameraObject
         && CameraObject->IsValid())
     {
         const TSharedPtr<FJsonObject>& Camera = *CameraObject;
 
-        Camera->TryGetNumberField(TEXT("X"), CameraState.X);
-        Camera->TryGetNumberField(TEXT("Y"), CameraState.Y);
-        Camera->TryGetNumberField(TEXT("Z"), CameraState.Z);
+        Camera->TryGetNumberField(TEXT("x"), CameraState.X);
+        Camera->TryGetNumberField(TEXT("y"), CameraState.Y);
+        Camera->TryGetNumberField(TEXT("z"), CameraState.Z);
 
-        Camera->TryGetNumberField(TEXT("DirectionX"), CameraState.DirectionX);
-        Camera->TryGetNumberField(TEXT("DirectionY"), CameraState.DirectionY);
-        Camera->TryGetNumberField(TEXT("DirectionZ"), CameraState.DirectionZ);
+        Camera->TryGetNumberField(TEXT("directionX"), CameraState.DirectionX);
+        Camera->TryGetNumberField(TEXT("directionY"), CameraState.DirectionY);
+        Camera->TryGetNumberField(TEXT("directionZ"), CameraState.DirectionZ);
 
-        Camera->TryGetNumberField(TEXT("UpX"), CameraState.UpX);
-        Camera->TryGetNumberField(TEXT("UpY"), CameraState.UpY);
-        Camera->TryGetNumberField(TEXT("UpZ"), CameraState.UpZ);
+        Camera->TryGetNumberField(TEXT("upX"), CameraState.UpX);
+        Camera->TryGetNumberField(TEXT("upY"), CameraState.UpY);
+        Camera->TryGetNumberField(TEXT("upZ"), CameraState.UpZ);
 
-        Camera->TryGetNumberField(TEXT("SideX"), CameraState.SideX);
-        Camera->TryGetNumberField(TEXT("SideY"), CameraState.SideY);
-        Camera->TryGetNumberField(TEXT("SideZ"), CameraState.SideZ);
+        Camera->TryGetNumberField(TEXT("sideX"), CameraState.SideX);
+        Camera->TryGetNumberField(TEXT("sideY"), CameraState.SideY);
+        Camera->TryGetNumberField(TEXT("sideZ"), CameraState.SideZ);
 
         Camera->TryGetNumberField(
-            TEXT("VerticalViewingAngle"),
+            TEXT("verticalViewingAngle"),
             CameraState.VerticalViewingAngle);
 
         Camera->TryGetNumberField(
-            TEXT("HorizontalViewingAngle"),
+            TEXT("horizontalViewingAngle"),
             CameraState.HorizontalViewingAngle);
 
         Camera->TryGetBoolField(
-            TEXT("IsInterior"),
+            TEXT("isInterior"),
             CameraState.bIsInterior);
 
         CameraStateValid = true;
-
-        UE_LOG(
-            LogTemp,
-            Log,
-            TEXT("[OpenBVE Camera] Position: X=%.3f Y=%.3f Z=%.3f"),
-            CameraState.X,
-            CameraState.Y,
-            CameraState.Z
-        );
     }
     else
     {
         UE_LOG(
             LogTemp,
             Warning,
-            TEXT("[OpenBVE Camera] Camera data missing.")
-        );
+            TEXT("[OpenBVE Camera] Camera data missing."));
+
     }
 
     // ============================================================
