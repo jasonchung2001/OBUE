@@ -1221,10 +1221,8 @@ Normal = new[] { faceVertex.Normal.X, faceVertex.Normal.Y, faceVertex.Normal.Z }
 							HasLightMapTexture = material.LightMapTexture != null,
 
 							DaytimeTextureId = RegisterTexture(material.DaytimeTexture),
-
-							NighttimeTextureId = RegisterTexture(material.NighttimeTexture),
-
-							LightMapTextureId = RegisterTexture(material.LightMapTexture)
+							NighttimeTextureId = null,
+							LightMapTextureId = null
 						});
 					}
 				
