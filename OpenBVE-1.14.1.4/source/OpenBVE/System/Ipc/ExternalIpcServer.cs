@@ -126,6 +126,10 @@ namespace OpenBve
 				get; set;
 			}
 
+			public string TexturePath
+			{
+				get; set;
+			}
 			public int CurrentFrame
 			{
 				get; set;
@@ -627,6 +631,12 @@ namespace OpenBve
 				get; set;
 			}
 
+			[DataMember(Name = "texturePath")]
+			public string TexturePath
+			{
+				get; set;
+			}
+
 			[DataMember(Name = "currentFrame")]
 			public int CurrentFrame
 			{
@@ -641,6 +651,11 @@ namespace OpenBve
 
 			[DataMember(Name = "frameInterval")]
 			public double FrameInterval
+			{
+				get; set;
+			}
+			[DataMember(Name = "texturePath")]
+			public string TexturePath
 			{
 				get; set;
 			}
@@ -873,12 +888,16 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 					Height = texture.Height,
 					PixelFormat = texture.PixelFormat,
 					Pixels = texture.PixelsBase64,
+					TexturePath = texture.TexturePath,
+
 
 					CurrentFrame = texture.CurrentFrame,
 					TotalFrames = texture.TotalFrames,
 					FrameInterval = texture.FrameInterval
 				};
 			}
+
+
 			if (request.Type == "control")
 			{
 				Translations.Command command;
@@ -926,6 +945,24 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 				return null;
 			}
 
+			if (texture.Origin is PathOrigin pathOrigin)
+			{
+				TextureParameters parameters = pathOrigin.Parameters;
+
+				LogTextureExport(
+					"[ORIGIN] File-backed: " + pathOrigin.Path +
+					" | Clip: " + (parameters != null && parameters.ClipRegion != null) +
+					" | TransparentColor: " + (parameters != null && parameters.TransparentColor.HasValue) +
+					" | TransparencyTexture: " + (parameters != null && parameters.TransparencyTexture != null) +
+					" | FirstColorTransparent: " + (parameters != null && parameters.FirstColorTransparent));
+			}
+			else
+			{
+				LogTextureExport(
+					"[ORIGIN] Non-file-backed: " +
+					texture.Origin.GetType().Name);
+			}
+
 			try
 			{
 				LogTextureExport(
@@ -953,7 +990,23 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 				byte[] rgba = new byte[rgbaLength];
 
 				int frame = Math.Max(0, texture.CurrentFrame);
+				string texturePath = null;
 
+				PathOrigin directpathOrigin = texture.Origin as PathOrigin;
+
+				if (directpathOrigin != null)
+				{
+					TextureParameters parameters = directpathOrigin.Parameters;
+
+					if (parameters == null ||
+						(parameters.ClipRegion == null &&
+						 parameters.TransparentColor == null &&
+						 parameters.TransparencyTexture == null &&
+						 !parameters.FirstColorTransparent))
+					{
+						texturePath = directpathOrigin.Path;
+					}
+				}
 				byte[] sourceBytes = texture.Bytes;
 
 				if (sourceBytes == null)
@@ -1093,6 +1146,7 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 						Width = width,
 						Height = height,
 						PixelFormat = "RGBA8",
+						TexturePath = texturePath,
 						PixelsBase64 = Convert.ToBase64String(rgba),
 
 						CurrentFrame = frame,
