@@ -353,6 +353,11 @@ namespace OpenBve
 			{
 				get; set;
 			}
+			[DataMember(Name = "transparentColor")]
+			public int[] TransparentColor
+			{
+				get; set;
+			}
 			[DataMember(Name = "flags")] public int Flags
 {
 	get; set;
@@ -1124,9 +1129,16 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 			// A mesh definition is emitted once; each world placement references its meshId.
 			var meshIds = new Dictionary<StaticObject, int>();
 			var states = Program.Renderer.StaticObjectStates;
-			for (int i = 0; i<states.Count; i++)
+			var visibleObjects = Program.Renderer.VisibleObjects.Objects;
+
+			for (int i = 0; i < states.Count; i++)
 			{
 				ObjectState state = states[i];
+
+				if (state == null || !visibleObjects.ContainsKey(state))
+				{
+					continue;
+				}
 				if (state == null || state.Prototype == null || state.Prototype.Mesh == null)
 				{
 					continue;
@@ -1194,6 +1206,12 @@ Normal = new[] { faceVertex.Normal.X, faceVertex.Normal.Y, faceVertex.Normal.Z }
 	(int)material.EmissiveColor.G,
 	(int)material.EmissiveColor.B,
 	(int)material.EmissiveColor.A
+},
+							TransparentColor = new[]
+{
+	(int)material.TransparentColor.R,
+	(int)material.TransparentColor.G,
+	(int)material.TransparentColor.B
 },
 							Flags = (int)material.Flags,
 							BlendMode = (int)material.BlendMode,
