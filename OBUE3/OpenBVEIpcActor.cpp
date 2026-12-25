@@ -842,6 +842,10 @@ bool AOpenBVEIpcActor::ParseStateResponse(
             TEXT("HorizontalViewingAngle"),
             CameraState.HorizontalViewingAngle);
 
+        Camera->TryGetBoolField(
+            TEXT("IsInterior"),
+            CameraState.bIsInterior);
+
         CameraStateValid = true;
 
         UE_LOG(

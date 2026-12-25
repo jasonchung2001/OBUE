@@ -350,11 +350,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 {
     auto& TargetComponents = bTrainSnapshot
         ? ImportedTrainComponents
-        : TargetComponents;
+        : ImportedComponents;
 
     auto& TargetComponentsByInstanceId = bTrainSnapshot
         ? ImportedTrainComponentsByInstanceId
-        : TargetComponentsByInstanceId;
+        : ImportedComponentsByInstanceId;
     if (SnapshotJson.IsEmpty())
     {
         UE_LOG(LogTemp, Warning, TEXT("[OpenBVE Objects] Snapshot JSON is empty."));
@@ -1078,7 +1078,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         TargetComponentsByInstanceId.Remove(InstanceId);
     }
 
-    ImportedInstanceCount = ImportedComponentsByInstanceId.Num();
+    ImportedInstanceCount = TargetComponentsByInstanceId.Num();
 
     ImportedMeshCount = MeshesById.Num();
     bHasImportedSnapshot = true;

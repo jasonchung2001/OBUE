@@ -101,6 +101,9 @@ struct FOpenBVECameraState
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Camera")
     double HorizontalViewingAngle = 0.0;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Camera")
+    bool bIsInterior = false;
 };
 
 UCLASS()
