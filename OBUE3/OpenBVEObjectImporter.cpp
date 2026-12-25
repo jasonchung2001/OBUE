@@ -15,6 +15,7 @@
 #include "Misc/FileHelper.h"
 #include "Modules/ModuleManager.h"
 #include "Misc/Paths.h"
+#include "HAL/PlatformTime.h"
 
 namespace
 {
