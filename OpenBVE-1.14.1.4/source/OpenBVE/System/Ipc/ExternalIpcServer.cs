@@ -867,8 +867,12 @@ namespace OpenBve
 				               {
 					Type = "staticObjectSnapshot",
 Status = Program.Renderer == null ? "unavailable" : "ok",
-StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
-               }
+								   StaticObjects = Program.Renderer == null
+	? null
+	: BuildObjectSnapshot(
+		Program.Renderer.StaticObjectStates,
+		true)
+							   }
 				;
 				           }
 
@@ -877,8 +881,10 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 				return new IpcResponse
 				{
 					Type = "trainObjectSnapshot",
-					Status = "unavailable",
-					TrainObjects = null
+					Status = "ok",
+					TrainObjects = BuildObjectSnapshot(
+						GetActiveTrainExteriorObjects(),
+						false)
 				};
 			}
 			if (request.Type == "getTexture")
@@ -1263,7 +1269,9 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 				}
 			}
 		}
-		private static StaticObjectSnapshot BuildStaticObjectSnapshot()
+		private static StaticObjectSnapshot BuildObjectSnapshot(
+	IEnumerable<ObjectState> states,
+	bool onlyVisible)
 		{
 			var result = new StaticObjectSnapshot
            {
@@ -1275,23 +1283,25 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 
 			// A mesh definition is emitted once; each world placement references its meshId.
 			var meshIds = new Dictionary<StaticObject, int>();
-			var states = Program.Renderer.StaticObjectStates;
-			var visibleObjects = Program.Renderer.VisibleObjects.Objects;
 
-			for (int i = 0; i < states.Count; i++)
+			int instanceId = 0;
+
+			foreach (ObjectState state in states)
 			{
-				ObjectState state = states[i];
+				int currentInstanceId = instanceId++;
 
-				if (state == null || !visibleObjects.ContainsKey(state))
-				{
-					continue;
-				}
-				if (state == null || state.Prototype == null || state.Prototype.Mesh == null)
+				if (state == null)
 				{
 					continue;
 				}
 
-StaticObject prototype = state.Prototype;
+				if (onlyVisible &&
+					!Program.Renderer.VisibleObjects.Objects.ContainsKey(state))
+				{
+					continue;
+				}
+
+				StaticObject prototype = state.Prototype;
 int meshId;
                if (!meshIds.TryGetValue(prototype, out meshId))
 	               {
@@ -1379,8 +1389,8 @@ Normal = new[] { faceVertex.Normal.X, faceVertex.Normal.Y, faceVertex.Normal.Z }
 var matrix = state.ModelMatrix;
 result.Instances.Add(new StaticObjectInstanceData
                {
-	InstanceId = i,
-MeshId = meshId,
+	InstanceId = currentInstanceId,
+	MeshId = meshId,
 WorldPosition = new[] { state.WorldPosition.X, state.WorldPosition.Y, state.WorldPosition.Z },
 ModelMatrix = new[] {
                        matrix.Row0.X, matrix.Row0.Y, matrix.Row0.Z, matrix.Row0.W,
