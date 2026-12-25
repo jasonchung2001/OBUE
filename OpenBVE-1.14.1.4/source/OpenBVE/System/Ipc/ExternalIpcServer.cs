@@ -767,10 +767,52 @@ namespace OpenBve
 						while (running && pipe.IsConnected &&
 							   (line = reader.ReadLine()) != null)
 						{
+							System.Diagnostics.Stopwatch deserializeTimer =
+	System.Diagnostics.Stopwatch.StartNew();
+
 							IpcRequest request = Deserialize<IpcRequest>(line);
+
+							double deserializeMs = deserializeTimer.Elapsed.TotalMilliseconds;
+
+							bool measureSnapshot =
+								request != null &&
+								(request.Type == "getStaticObjectSnapshot" ||
+								 request.Type == "getTrainObjectSnapshot");
+
+							System.Diagnostics.Stopwatch handleTimer =
+								System.Diagnostics.Stopwatch.StartNew();
+
 							IpcResponse response = HandleRequest(request);
 
-							writer.WriteLine(Serialize(response));
+							double handleMs = handleTimer.Elapsed.TotalMilliseconds;
+
+							System.Diagnostics.Stopwatch serializeTimer =
+								System.Diagnostics.Stopwatch.StartNew();
+
+							string responseJson = Serialize(response);
+
+							double serializeMs = serializeTimer.Elapsed.TotalMilliseconds;
+
+							System.Diagnostics.Stopwatch writeTimer =
+								System.Diagnostics.Stopwatch.StartNew();
+
+							writer.WriteLine(responseJson);
+
+							double writeMs = writeTimer.Elapsed.TotalMilliseconds;
+
+							if (measureSnapshot)
+							{
+								Console.WriteLine(
+									"[IPC PERF] {0} | Deserialize: {1:F1} ms | " +
+									"Handle/Build: {2:F1} ms | Serialize: {3:F1} ms | " +
+									"Pipe write: {4:F1} ms | JSON: {5} characters",
+									request.Type,
+									deserializeMs,
+									handleMs,
+									serializeMs,
+									writeMs,
+									responseJson.Length);
+							}
 						}
 					}
 				}
