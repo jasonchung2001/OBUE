@@ -74,6 +74,7 @@ private:
         int32 Height = 0;
 
         TArray<uint8> RGBA;
+        bool bHasTransparency = false;
 
         int32 CurrentFrame = 0;
         int32 TotalFrames = 1;

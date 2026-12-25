@@ -184,7 +184,8 @@ public:
                     UE_LOG(
                         LogTemp,
                         Display,
-                        TEXT("[OpenBVE IPC] Texture response received (%d characters)."),
+                        TEXT("[OpenBVE IPC] Texture response received: %s (%d characters)."),
+                        *TextureRequest,
                         TextureResponse.Len()
                     );
                 }
@@ -193,7 +194,8 @@ public:
                     UE_LOG(
                         LogTemp,
                         Error,
-                        TEXT("[OpenBVE IPC] Texture request failed.")
+                        TEXT("[OpenBVE IPC] Texture request failed: %s"),
+                        *TextureRequest
                     );
 
                     bStopRequested = true;
@@ -243,6 +245,9 @@ public:
 
     virtual void Stop() override
     {
+        UE_LOG(LogTemp, Warning,
+            TEXT("[OpenBVE IPC DEBUG] Worker Stop() called."));
+
         bStopRequested = true;
     }
 
@@ -344,6 +349,9 @@ private:
 
             if (!Result || BytesWritten == 0)
             {
+                UE_LOG(LogTemp, Error,
+                    TEXT("[OpenBVE IPC DEBUG] WriteFile failed. Error: %lu"),
+                    GetLastError());
                 return false;
             }
 
@@ -387,13 +395,26 @@ private:
                 continue;
             }
 
-            char Character = 0;
+            char Buffer[64 * 1024];
+
+            const DWORD RemainingBytes =
+                static_cast<DWORD>(MaxResponseBytes - Response.Num());
+
+            const DWORD BytesToRead =
+                FMath::Min(
+                    AvailableBytes,
+                    FMath::Min(
+                        static_cast<DWORD>(sizeof(Buffer)),
+                        RemainingBytes
+                    )
+                );
+
             DWORD BytesRead = 0;
 
             BOOL ReadResult = ReadFile(
                 PipeHandle,
-                &Character,
-                1,
+                Buffer,
+                BytesToRead,
                 &BytesRead,
                 nullptr
             );
@@ -403,18 +424,36 @@ private:
                 return false;
             }
 
-            if (Character == '\n')
+            int32 NewlineIndex = INDEX_NONE;
+
+            for (DWORD i = 0; i < BytesRead; i++)
+            {
+                if (Buffer[i] == '\n')
+                {
+                    NewlineIndex = static_cast<int32>(i);
+                    break;
+                }
+            }
+
+            const int32 BytesToAppend =
+                NewlineIndex == INDEX_NONE
+                ? static_cast<int32>(BytesRead)
+                : NewlineIndex;
+
+            Response.Append(Buffer, BytesToAppend);
+
+            if (NewlineIndex != INDEX_NONE)
             {
                 bReceivedNewline = true;
                 break;
             }
-
-            if (Character != '\r')
-            {
-                Response.Add(Character);
-            }
         }
-
+        if (!bReceivedNewline)
+        {
+            UE_LOG(LogTemp, Error,
+                TEXT("[OpenBVE IPC DEBUG] Response ended without newline. Bytes: %d"),
+                Response.Num());
+        }
         if (!bReceivedNewline || bStopRequested)
         {
             return false;
@@ -490,6 +529,10 @@ void AOpenBVEIpcActor::EndPlay(
     const EEndPlayReason::Type EndPlayReason
 )
 {
+    UE_LOG(LogTemp, Warning,
+        TEXT("[OpenBVE IPC DEBUG] Actor EndPlay called. Reason: %d"),
+        static_cast<int32>(EndPlayReason));
+
     StopWorker();
 
     Super::EndPlay(EndPlayReason);

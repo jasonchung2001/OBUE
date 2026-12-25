@@ -297,15 +297,7 @@ void AOpenBVEObjectImporter::ImportSnapshot()
 
                 const TSharedPtr<FJsonObject> Material =
                     MaterialValue->AsObject();
-                UE_LOG(
-                    LogTemp,
-                    Warning,
-                    TEXT("[OpenBVE Material Debug] Fields: %d | Day: %s | Night: %s | LightMap: %s"),
-                    Material->Values.Num(),
-                    *Material->GetStringField(TEXT("daytimeTextureId")),
-                    *Material->GetStringField(TEXT("nighttimeTextureId")),
-                    *Material->GetStringField(TEXT("lightMapTextureId"))
-                );
+                
                 const TCHAR* TextureFields[] =
                 {
                     TEXT("daytimeTextureId"),
@@ -342,7 +334,15 @@ void AOpenBVEObjectImporter::ImportSnapshot()
             }
         }
     }
-
+    // Wait until all requested textures have been decoded.
+// This allows material selection to use their actual alpha data.
+    for (const FString& TextureId : RequestedTextureIds)
+    {
+        if (!DecodedTextures.Contains(TextureId))
+        {
+            return;
+        }
+    }
     ClearImportedObjects();
 
     for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
@@ -623,8 +623,16 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                 const bool bDisableTextureAlpha =
                     (static_cast<int32>(FlagsValue) & 16) != 0;
 
+                const FOpenBVETexturePixels* TexturePixels =
+                    bHasDaytimeTexture
+                    ? DecodedTextures.Find(DaytimeTextureId)
+                    : nullptr;
+
                 const bool bUseTextureAlpha =
-                    bHasDaytimeTexture && !bDisableTextureAlpha;
+                    bHasDaytimeTexture &&
+                    !bDisableTextureAlpha &&
+                    TexturePixels &&
+                    TexturePixels->bHasTransparency;
 
                 UMaterialInterface* ParentMaterial = nullptr;
 
@@ -755,7 +763,41 @@ void AOpenBVEObjectImporter::ImportSnapshot()
                 }
             }
         }
+        TArray<double> ModelMatrixValues;
 
+        if (ReadNumberArray(
+            Instance,
+            TEXT("modelMatrix"),
+            ModelMatrixValues) &&
+            ModelMatrixValues.Num() >= 16)
+        {
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[OpenBVE Orientation Debug] Instance %d | "
+                    "Row0: %.3f %.3f %.3f %.3f | "
+                    "Row1: %.3f %.3f %.3f %.3f | "
+                    "Row2: %.3f %.3f %.3f %.3f | "
+                    "Row3: %.3f %.3f %.3f %.3f"),
+                static_cast<int32>(MeshIdNumber),
+                ModelMatrixValues[0],
+                ModelMatrixValues[1],
+                ModelMatrixValues[2],
+                ModelMatrixValues[3],
+                ModelMatrixValues[4],
+                ModelMatrixValues[5],
+                ModelMatrixValues[6],
+                ModelMatrixValues[7],
+                ModelMatrixValues[8],
+                ModelMatrixValues[9],
+                ModelMatrixValues[10],
+                ModelMatrixValues[11],
+                ModelMatrixValues[12],
+                ModelMatrixValues[13],
+                ModelMatrixValues[14],
+                ModelMatrixValues[15]
+            );
+        }
         FVector OpenBVEPosition(
             PositionValues[0],
             PositionValues[1],
@@ -765,10 +807,60 @@ void AOpenBVEObjectImporter::ImportSnapshot()
             GetActorTransform().TransformPosition(
                 ConvertOpenBVEPosition(OpenBVEPosition)));
 
-        // The exported ModelMatrix currently carries view-relative translation
-        // in the sample snapshots. Use worldPosition for placement; orientation
-        // support will be calibrated against a rotated OpenBVE object next.
-        ProcMesh->SetWorldRotation(GetActorRotation());
+        // Read the OpenBVE model matrix.
+        //TArray<double> ModelMatrixValues;
+
+        if (ReadNumberArray(
+            Instance,
+            TEXT("modelMatrix"),
+            ModelMatrixValues) &&
+            ModelMatrixValues.Num() >= 16)
+        {
+            FMatrix SourceMatrix = FMatrix::Identity;
+
+            for (int32 Row = 0; Row < 4; ++Row)
+            {
+                for (int32 Column = 0; Column < 4; ++Column)
+                {
+                    SourceMatrix.M[Row][Column] =
+                        ModelMatrixValues[Row * 4 + Column];
+                }
+            }
+
+            // We already place the object using worldPosition.
+            // Remove matrix translation to avoid applying it twice.
+            SourceMatrix.M[3][0] = 0.0;
+            SourceMatrix.M[3][1] = 0.0;
+            SourceMatrix.M[3][2] = 0.0;
+
+            // OpenBVE (X,Y,Z) -> Unreal (Z,-X,Y).
+            const FMatrix AxisConversion(
+                FPlane(0, -1, 0, 0),
+                FPlane(0, 0, 1, 0),
+                FPlane(1, 0, 0, 0),
+                FPlane(0, 0, 0, 1));
+
+            // Convert the matrix basis into Unreal coordinates.
+            const FMatrix ConvertedMatrix =
+                AxisConversion.GetTransposed() *
+                SourceMatrix *
+                AxisConversion;
+
+            const FQuat ObjectRotation =
+                FTransform(ConvertedMatrix).GetRotation();
+
+            ProcMesh->SetWorldRotation(
+                GetActorQuat() * ObjectRotation);
+        }
+        else
+        {
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[OpenBVE Orientation] Missing or invalid modelMatrix."));
+
+            ProcMesh->SetWorldRotation(GetActorRotation());
+        }
 
         ImportedComponents.Add(ProcMesh);
         ++ImportedInstanceCount;
@@ -984,6 +1076,9 @@ void AOpenBVEObjectImporter::ImportSnapshot()
             TransparentPixelCount,
             SemiTransparentPixelCount
         );
+        TextureData.bHasTransparency =
+            TransparentPixelCount > 0 ||
+            SemiTransparentPixelCount > 0;
         TextureData.RGBA = MoveTemp(DecodedPixels);
 
         TextureData.CurrentFrame =
