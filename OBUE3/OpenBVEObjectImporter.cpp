@@ -873,32 +873,51 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 if (bTrainSnapshot)
                 {
                     TArray<double> PositionValues;
+                    TArray<double> ModelMatrixValues;
 
-                if (ReadNumberArray(
-                    Instance,
-                    TEXT("worldPosition"),
-                    PositionValues) &&
-                    PositionValues.Num() >= 3)
-                {
-                    const FVector OpenBVEPosition(
-                        PositionValues[0],
-                        PositionValues[1],
-                        PositionValues[2]);
+                    const bool bHasModelMatrix =
+                        ReadNumberArray(
+                            Instance,
+                            TEXT("modelMatrix"),
+                            ModelMatrixValues) &&
+                        ModelMatrixValues.Num() >= 16;
 
-                    Component->SetWorldLocation(
-                        GetActorTransform().TransformPosition(
-                            ConvertOpenBVEPosition(OpenBVEPosition)));
-                }
+                    FVector OpenBVEPosition = FVector::ZeroVector;
+                    bool bHasPosition = false;
 
-                // Update the existing component's rotation.
-                TArray<double> ModelMatrixValues;
+                    // Train-object Position offsets are stored in the model
+                    // matrix translation. Scenery continues to use worldPosition.
+                    if (bHasModelMatrix)
+                    {
+                        OpenBVEPosition = FVector(
+                            ModelMatrixValues[12],
+                            ModelMatrixValues[13],
+                            ModelMatrixValues[14]);
+                        bHasPosition = true;
+                    }
+                    else if (ReadNumberArray(
+                        Instance,
+                        TEXT("worldPosition"),
+                        PositionValues) &&
+                        PositionValues.Num() >= 3)
+                    {
+                        OpenBVEPosition = FVector(
+                            PositionValues[0],
+                            PositionValues[1],
+                            PositionValues[2]);
+                        bHasPosition = true;
+                    }
 
-                if (ReadNumberArray(
-                    Instance,
-                    TEXT("modelMatrix"),
-                    ModelMatrixValues) &&
-                    ModelMatrixValues.Num() >= 16)
-                {
+                    if (bHasPosition)
+                    {
+                        Component->SetWorldLocation(
+                            GetActorTransform().TransformPosition(
+                                ConvertOpenBVEPosition(OpenBVEPosition)));
+                    }
+
+                    // Update the existing component's rotation.
+                    if (bHasModelMatrix)
+                    {
                     FMatrix SourceMatrix = FMatrix::Identity;
 
                     for (int32 Row = 0; Row < 4; ++Row)
@@ -1452,10 +1471,18 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 ModelMatrixValues[14]
             );
         }
-        FVector OpenBVEPosition(
-            PositionValues[0],
-            PositionValues[1],
-            PositionValues[2]);
+        // Train-object Position offsets are stored in modelMatrix
+        // translation; scenery placement remains based on worldPosition.
+        const FVector OpenBVEPosition =
+            bTrainSnapshot && ModelMatrixValues.Num() >= 16
+                ? FVector(
+                    ModelMatrixValues[12],
+                    ModelMatrixValues[13],
+                    ModelMatrixValues[14])
+                : FVector(
+                    PositionValues[0],
+                    PositionValues[1],
+                    PositionValues[2]);
 
         ProcMesh->SetWorldLocation(
             GetActorTransform().TransformPosition(
