@@ -1244,7 +1244,8 @@ namespace OpenBve
 							SourceTexture = texture,
 							CurrentFrame = frame,
 							TotalFrames = Math.Max(1, texture.TotalFrames),
-							FrameInterval = texture.FrameInterval
+							FrameInterval = texture.FrameInterval,
+							SourceTexture = texture,
 						};
 
 						ExportedTextures.Add(textureId, data);
@@ -1397,6 +1398,21 @@ namespace OpenBve
 
 					if (TextureHashToId.TryGetValue(hash, out existingId))
 					{
+						// If Unreal explicitly requests pixel data, populate the
+						// existing record even when this texture was already exported as PNG.
+						if (forcePixelExport)
+						{
+							TextureExportData existingTexture;
+
+							if (ExportedTextures.TryGetValue(
+								existingId,
+								out existingTexture))
+							{
+								existingTexture.PixelsBase64 =
+									Convert.ToBase64String(rgba);
+							}
+						}
+
 						Dictionary<int, string> frameIds;
 
 						if (!TextureFrameIds.TryGetValue(texture, out frameIds))
