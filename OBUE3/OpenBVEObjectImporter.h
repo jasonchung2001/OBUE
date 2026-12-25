@@ -70,6 +70,7 @@ protected:
 
 private:
     bool bHasImportedSnapshot = false;
+    int32 LastProcessedSnapshotRevision = INDEX_NONE;
 
     struct FOpenBVETexturePixels
     {

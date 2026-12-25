@@ -250,8 +250,10 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
         }
     }
 
-    if (bImportAutomatically && !bHasImportedSnapshot &&
-        IsValid(IpcActor) && IpcActor->StaticObjectSnapshotReceived)
+    if (bImportAutomatically &&
+        IsValid(IpcActor) &&
+        IpcActor->StaticObjectSnapshotReceived &&
+        IpcActor->StaticObjectSnapshotRevision != LastProcessedSnapshotRevision)
     {
         ImportSnapshot();
     }
@@ -286,6 +288,7 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
     ImportedInstanceCount = 0;
     ImportedMeshCount = 0;
     bHasImportedSnapshot = false;
+    LastProcessedSnapshotRevision = INDEX_NONE;
 }
 
 void AOpenBVEObjectImporter::ImportSnapshot()
@@ -1005,6 +1008,9 @@ void AOpenBVEObjectImporter::ImportSnapshot()
 
     ImportedMeshCount = MeshesById.Num();
     bHasImportedSnapshot = true;
+
+    LastProcessedSnapshotRevision =
+        IpcActor->StaticObjectSnapshotRevision;
 
     UE_LOG(LogTemp, Display,
         TEXT("[OpenBVE Objects] Imported %d instances from %d mesh definitions."),
