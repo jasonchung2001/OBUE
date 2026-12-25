@@ -121,6 +121,10 @@ namespace OpenBve
 
 		private class TextureExportData
 		{
+			public Texture SourceTexture
+			{
+				get; set;
+			}
 			public string TextureId
 			{
 				get; set;
@@ -861,6 +865,7 @@ namespace OpenBve
 				};
 			}
 
+
 			if (request.Type == "ping")
 			{
 				ResetMeshRegistry();
@@ -971,6 +976,24 @@ namespace OpenBve
 						TextureId = request.TextureId
 					};
 				}
+				// Generate pixel data only when Unreal explicitly requests
+				// a fallback for a file-backed texture.
+				if (request.IncludePixels &&
+					string.IsNullOrEmpty(texture.PixelsBase64) &&
+					texture.SourceTexture != null)
+				{
+					string pixelTextureId =
+						RegisterTexture(texture.SourceTexture, true);
+
+					TextureExportData pixelTexture =
+						GetExportedTexture(pixelTextureId);
+
+					if (pixelTexture != null &&
+						!string.IsNullOrEmpty(pixelTexture.PixelsBase64))
+					{
+						texture.PixelsBase64 = pixelTexture.PixelsBase64;
+					}
+				}
 
 				return new IpcResponse
 				{
@@ -1026,7 +1049,9 @@ namespace OpenBve
 			};
 		}
 
-		private static string RegisterTexture(Texture texture)
+		private static string RegisterTexture(
+	Texture texture,
+	bool forcePixelExport = false)
 		{
 			
 			if (texture == null)
@@ -1036,17 +1061,20 @@ namespace OpenBve
 
 			int frame = Math.Max(0, texture.CurrentFrame);
 
-			lock (TextureLock)
+			if (!forcePixelExport)
 			{
-				Dictionary<int, string> frameIds;
-
-				if (TextureFrameIds.TryGetValue(texture, out frameIds))
+				lock (TextureLock)
 				{
-					string cachedId;
+					Dictionary<int, string> frameIds;
 
-					if (frameIds.TryGetValue(frame, out cachedId))
+					if (TextureFrameIds.TryGetValue(texture, out frameIds))
 					{
-						return cachedId;
+						string cachedId;
+
+						if (frameIds.TryGetValue(frame, out cachedId))
+						{
+							return cachedId;
+						}
 					}
 				}
 			}
@@ -1075,12 +1103,14 @@ namespace OpenBve
 					return null;
 				}
 
+				
+
+				string texturePath = null;
+
 				int pixelCount = checked(width * height);
 				int rgbaLength = checked(pixelCount * 4);
 
 				byte[] rgba = new byte[rgbaLength];
-
-				string texturePath = null;
 
 				PathOrigin directpathOrigin = texture.Origin as PathOrigin;
 
@@ -1095,6 +1125,43 @@ namespace OpenBve
 						 !parameters.FirstColorTransparent))
 					{
 						texturePath = directpathOrigin.Path;
+					}
+				}
+				// Fast path: export the original file reference without
+				// decoding or converting its pixels in OpenBVE.
+				if (!forcePixelExport && !string.IsNullOrEmpty(texturePath))
+				{
+					lock (TextureLock)
+					{
+						string textureId = "texture_" + NextTextureId++;
+
+						var data = new TextureExportData
+						{
+							TextureId = textureId,
+							Width = width,
+							Height = height,
+							PixelFormat = "RGBA8",
+							TexturePath = texturePath,
+							PixelsBase64 = null,
+							SourceTexture = texture,
+							CurrentFrame = frame,
+							TotalFrames = Math.Max(1, texture.TotalFrames),
+							FrameInterval = texture.FrameInterval
+						};
+
+						ExportedTextures.Add(textureId, data);
+
+						Dictionary<int, string> frameIds;
+
+						if (!TextureFrameIds.TryGetValue(texture, out frameIds))
+						{
+							frameIds = new Dictionary<int, string>();
+							TextureFrameIds.Add(texture, frameIds);
+						}
+
+						frameIds[frame] = textureId;
+
+						return textureId;
 					}
 				}
 				byte[] sourceBytes = texture.Bytes;
