@@ -350,11 +350,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 {
     auto& TargetComponents = bTrainSnapshot
         ? ImportedTrainComponents
-        : ImportedComponents;
+        : TargetComponents;
 
     auto& TargetComponentsByInstanceId = bTrainSnapshot
         ? ImportedTrainComponentsByInstanceId
-        : ImportedComponentsByInstanceId;
+        : TargetComponentsByInstanceId;
     if (SnapshotJson.IsEmpty())
     {
         UE_LOG(LogTemp, Warning, TEXT("[OpenBVE Objects] Snapshot JSON is empty."));
@@ -526,7 +526,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         SnapshotInstanceIds.Add(InstanceId);
 
-        if (ImportedComponentsByInstanceId.Contains(InstanceId))
+        if (TargetComponentsByInstanceId.Contains(InstanceId))
         {
             continue;
         }
@@ -1044,9 +1044,9 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             ProcMesh->SetWorldRotation(GetActorRotation());
         }
 
-        ImportedComponents.Add(ProcMesh);
+        TargetComponents.Add(ProcMesh);
 
-        ImportedComponentsByInstanceId.Add(
+        TargetComponentsByInstanceId.Add(
             static_cast<int32>(InstanceIdNumber),
             ProcMesh);
 
@@ -1056,7 +1056,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     TArray<int32> RemovedInstanceIds;
 
     for (const TPair<int32, TObjectPtr<UProceduralMeshComponent>>& Pair
-        : ImportedComponentsByInstanceId)
+        : TargetComponentsByInstanceId)
     {
         if (!SnapshotInstanceIds.Contains(Pair.Key))
         {
@@ -1067,15 +1067,15 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     for (int32 InstanceId : RemovedInstanceIds)
     {
         TObjectPtr<UProceduralMeshComponent>* Component =
-            ImportedComponentsByInstanceId.Find(InstanceId);
+            TargetComponentsByInstanceId.Find(InstanceId);
 
         if (Component && IsValid(Component->Get()))
         {
             Component->Get()->DestroyComponent();
-            ImportedComponents.Remove(Component->Get());
+            TargetComponents.Remove(Component->Get());
         }
 
-        ImportedComponentsByInstanceId.Remove(InstanceId);
+        TargetComponentsByInstanceId.Remove(InstanceId);
     }
 
     ImportedInstanceCount = ImportedComponentsByInstanceId.Num();
