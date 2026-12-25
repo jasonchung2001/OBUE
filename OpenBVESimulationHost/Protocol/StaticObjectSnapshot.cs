@@ -45,6 +45,8 @@ namespace OpenBVESimulationHost.Protocol
 
         [DataMember(Name = "emissiveColor")]
         public int[] EmissiveColor { get; set; }
+        [DataMember(Name = "transparentColor")]
+        public int[] TransparentColor { get; set; }
 
         [DataMember(Name = "flags")]
         public int Flags { get; set; }
