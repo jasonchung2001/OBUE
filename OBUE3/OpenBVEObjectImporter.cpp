@@ -249,10 +249,20 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
 
         for (UProceduralMeshComponent* Component : ImportedTrainComponents)
         {
-            if (IsValid(Component))
+            if (!IsValid(Component))
             {
-                Component->SetVisibility(true, true);
+                continue;
             }
+
+            const bool bIsInteriorComponent =
+                ImportedTrainInteriorComponents.Contains(Component);
+
+            const bool bShouldBeVisible =
+                bIsInteriorCamera
+                ? bIsInteriorComponent
+                : !bIsInteriorComponent;
+
+            Component->SetVisibility(bShouldBeVisible, true);
         }
     }
     // Process texture responses received by the IPC worker.
@@ -843,11 +853,22 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             ++InteriorInstancesInSnapshot;
         }
 
-        if (TargetComponentsByInstanceId.Contains(InstanceId))
+        if (TObjectPtr<UProceduralMeshComponent>* ExistingComponent =
+            TargetComponentsByInstanceId.Find(InstanceId))
         {
-            if (bTrainSnapshot && bIsInterior)
+            if (bTrainSnapshot && IsValid(ExistingComponent->Get()))
             {
-                ++ExistingInteriorInstances;
+                UProceduralMeshComponent* Component = ExistingComponent->Get();
+
+                if (bIsInterior)
+                {
+                    ImportedTrainInteriorComponents.AddUnique(Component);
+                    ++ExistingInteriorInstances;
+                }
+                else
+                {
+                    ImportedTrainInteriorComponents.Remove(Component);
+                }
             }
 
             continue;
