@@ -454,6 +454,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     // Parse only when a new snapshot revision arrives.
     if (!CachedRoot.IsValid() || CachedRevision != CurrentRevision)
     {
+        const double JsonParseStartSeconds = FPlatformTime::Seconds();
         TSharedPtr<FJsonObject> ParsedRoot;
 
         const TSharedRef<TJsonReader<>> Reader =
@@ -471,6 +472,16 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         CachedRoot = MoveTemp(ParsedRoot);
         CachedRevision = CurrentRevision;
+        const double JsonParseMs =
+            (FPlatformTime::Seconds() - JsonParseStartSeconds) * 1000.0;
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE PERF] %s | JSON parse: %.1f ms | JSON: %d characters"),
+            bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+            JsonParseMs,
+            SnapshotJson.Len());
     }
 
     // Reuse the cached parsed JSON.
@@ -631,6 +642,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         return;
     }
 
+    const double SnapshotBuildStartSeconds = FPlatformTime::Seconds();
     TSet<int32> SnapshotInstanceIds;
 
     // Build each mesh's converted geometry only once per snapshot.
@@ -1284,6 +1296,17 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
         ImportedInstanceCount,
         ImportedMeshCount);
 
+    const double SnapshotBuildMs =
+        (FPlatformTime::Seconds() - SnapshotBuildStartSeconds) * 1000.0;
+
+    UE_LOG(
+        LogTemp,
+        Display,
+        TEXT("[OpenBVE PERF] %s | Geometry/materials/components: %.1f ms | Instances: %d | Meshes: %d"),
+        bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+        SnapshotBuildMs,
+        ImportedInstanceCount,
+        ImportedMeshCount);
     // Release the parsed JSON after the snapshot has been imported.
     CachedRoot.Reset();
     CachedRevision = INDEX_NONE;
