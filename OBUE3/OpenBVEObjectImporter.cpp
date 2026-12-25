@@ -293,15 +293,30 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
 
 void AOpenBVEObjectImporter::ImportSnapshot()
 {
-    if (!IsValid(IpcActor) || IpcActor->StaticObjectSnapshotJson.IsEmpty())
+    if (!IsValid(IpcActor))
     {
-        UE_LOG(LogTemp, Warning, TEXT("[OpenBVE Objects] No snapshot JSON is available."));
+        UE_LOG(LogTemp, Warning, TEXT("[OpenBVE Objects] IPC actor is unavailable."));
+        return;
+    }
+
+    ImportSnapshotFromJson(
+        IpcActor->StaticObjectSnapshotJson,
+        false);
+}
+
+void AOpenBVEObjectImporter::ImportSnapshotFromJson(
+    const FString& SnapshotJson,
+    bool bTrainSnapshot)
+{
+    if (SnapshotJson.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[OpenBVE Objects] Snapshot JSON is empty."));
         return;
     }
 
     TSharedPtr<FJsonObject> Root;
     const TSharedRef<TJsonReader<>> Reader =
-        TJsonReaderFactory<>::Create(IpcActor->StaticObjectSnapshotJson);
+        TJsonReaderFactory<>::Create(SnapshotJson);
 
     if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
     {
@@ -309,11 +324,14 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         return;
     }
 
-    // Host response wraps the OpenBVE snapshot in "staticObjects".
-    TSharedPtr<FJsonObject> Snapshot = GetObjectField(Root, TEXT("staticObjects"));
+    const TCHAR* SnapshotField =
+        bTrainSnapshot ? TEXT("trainObjects") : TEXT("staticObjects");
+
+    TSharedPtr<FJsonObject> Snapshot =
+        GetObjectField(Root, SnapshotField);
+
     if (!Snapshot.IsValid())
     {
-        // Also accept a direct OpenBVE staticObjectSnapshot response.
         Snapshot = Root;
     }
 
@@ -1009,8 +1027,16 @@ void AOpenBVEObjectImporter::ImportSnapshot()
     ImportedMeshCount = MeshesById.Num();
     bHasImportedSnapshot = true;
 
-    LastProcessedSnapshotRevision =
-        IpcActor->StaticObjectSnapshotRevision;
+    if (bTrainSnapshot)
+    {
+        LastProcessedTrainSnapshotRevision =
+            IpcActor->TrainObjectSnapshotRevision;
+    }
+    else
+    {
+        LastProcessedSnapshotRevision =
+            IpcActor->StaticObjectSnapshotRevision;
+    }
 
     UE_LOG(LogTemp, Display,
         TEXT("[OpenBVE Objects] Imported %d instances from %d mesh definitions."),

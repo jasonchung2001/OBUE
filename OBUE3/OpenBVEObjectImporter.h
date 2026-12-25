@@ -74,7 +74,7 @@ private:
     int32 LastProcessedTrainSnapshotRevision = INDEX_NONE;
     void ImportTrainSnapshot();
 
-    bool ImportSnapshotFromJson(
+    void ImportSnapshotFromJson(
         const FString& SnapshotJson,
         bool bTrainSnapshot);
 
