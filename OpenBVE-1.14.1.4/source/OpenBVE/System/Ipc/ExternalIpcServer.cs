@@ -1107,10 +1107,6 @@ namespace OpenBve
 
 				string texturePath = null;
 
-				int pixelCount = checked(width * height);
-				int rgbaLength = checked(pixelCount * 4);
-
-				byte[] rgba = new byte[rgbaLength];
 
 				PathOrigin directpathOrigin = texture.Origin as PathOrigin;
 
@@ -1164,6 +1160,13 @@ namespace OpenBve
 						return textureId;
 					}
 				}
+
+
+				int pixelCount = checked(width * height);
+				int rgbaLength = checked(pixelCount * 4);
+
+				byte[] rgba = new byte[rgbaLength];
+
 				byte[] sourceBytes = texture.Bytes;
 
 				if (sourceBytes == null)
