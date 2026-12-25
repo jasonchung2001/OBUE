@@ -267,30 +267,33 @@ public:
                 // Request the player's train exterior-object snapshot.
                 FString TrainSnapshotResponse;
 
-
-                const FString DebugNeedle = TEXT("\"instanceId\":209");
-                const int32 DebugPosition = TrainSnapshotResponse.Find(DebugNeedle);
-
-                const int32 InteriorTruePosition =
-                    TrainSnapshotResponse.Find(TEXT("\"isInterior\":true"));
-
-                UE_LOG(
-                    LogTemp,
-                    Warning,
-                    TEXT("[OpenBVE IPC Interior] Response length=%d | Instance 209 position=%d | isInterior true position=%d"),
-                    TrainSnapshotResponse.Len(),
-                    DebugPosition,
-                    InteriorTruePosition
-                );
-
-                if (DebugPosition != INDEX_NONE)
+                if (SendRequest(
+                    "{\"type\":\"getTrainObjectSnapshot\"}\n",
+                    TrainSnapshotResponse))
                 {
+                    const int32 DebugPosition =
+                        TrainSnapshotResponse.Find(TEXT("\"instanceId\":209"));
+
+                    const int32 InteriorTruePosition =
+                        TrainSnapshotResponse.Find(TEXT("\"isInterior\":true"));
+
                     UE_LOG(
                         LogTemp,
                         Warning,
-                        TEXT("[OpenBVE IPC Interior] Instance 209 raw JSON: %s"),
-                        *TrainSnapshotResponse.Mid(DebugPosition, 500)
+                        TEXT("[OBUE IPC CHECK] Length=%d | Instance209=%d | InteriorTrue=%d"),
+                        TrainSnapshotResponse.Len(),
+                        DebugPosition,
+                        InteriorTruePosition
                     );
+
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[OBUE IPC CHECK] Header: %s"),
+                        *TrainSnapshotResponse.Left(300)
+                    );
+
+                    TrainObjectSnapshotQueue.Enqueue(TrainSnapshotResponse);
                 }
 
                 if (SendRequest(
@@ -299,7 +302,16 @@ public:
                 {
                     TrainObjectSnapshotQueue.Enqueue(TrainSnapshotResponse);
 
-                    
+                    const int32 Pos = TrainSnapshotResponse.Find(
+                        TEXT("\"instanceId\":209"));
+
+                    if (Pos >= 0)
+                    {
+                        UE_LOG(LogTemp, Warning,
+                            TEXT("[OBUE INSTANCE 209] %s"),
+                            *TrainSnapshotResponse.Mid(
+                                FMath::Max(0, Pos - 100), 500));
+                    }
 
                     UE_LOG(
                         LogTemp,
@@ -559,6 +571,30 @@ private:
         {
             return false;
         }
+
+
+        uint32 Hash = 2166136261u;
+
+        int32 HashLength = Response.Num();
+
+        if (HashLength > 0 && Response[HashLength - 1] == '\r')
+        {
+            --HashLength;
+        }
+
+        for (int32 i = 0; i < HashLength; ++i)
+        {
+            Hash ^= static_cast<uint8>(Response[i]);
+            Hash *= 16777619u;
+        }
+
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OBUE IPC HASH] Bytes=%d Hash=%08X"),
+            HashLength,
+            Hash
+        );
 
         Response.Add('\0');
 

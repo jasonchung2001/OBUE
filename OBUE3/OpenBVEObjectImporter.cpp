@@ -251,15 +251,7 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
         {
             if (IsValid(Component))
             {
-                const bool bIsInteriorComponent =
-                    ImportedTrainInteriorComponents.Contains(Component);
-
-                const bool bShouldBeVisible =
-                    bIsInteriorCamera
-                    ? bIsInteriorComponent
-                    : !bIsInteriorComponent;
-
-                Component->SetVisibility(bShouldBeVisible, true);
+                Component->SetVisibility(true, true);
             }
         }
     }
@@ -443,6 +435,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         return;
     }
 
+
     // Select the cache belonging to this snapshot type.
     TSharedPtr<FJsonObject>& CachedRoot =
         bTrainSnapshot ? CachedTrainRoot : CachedSceneryRoot;
@@ -451,7 +444,16 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         bTrainSnapshot ? CachedTrainRevision : CachedSceneryRevision;
 
     const int32 CurrentRevision = SnapshotRevision;
-
+    if (bTrainSnapshot)
+    {
+        UE_LOG(LogTemp, Warning,
+            TEXT("[OBUE CACHE CHECK] JSON length=%d | Current revision=%d | Cached revision=%d | Cache valid=%d | isInterior true position=%d"),
+            SnapshotJson.Len(),
+            SnapshotRevision,
+            CachedRevision,
+            CachedRoot.IsValid() ? 1 : 0,
+            SnapshotJson.Find(TEXT("\"isInterior\":true")));
+    }
     // Parse only when a new snapshot revision arrives.
     if (!CachedRoot.IsValid() || CachedRevision != CurrentRevision)
     {
