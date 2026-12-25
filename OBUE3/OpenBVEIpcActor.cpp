@@ -289,30 +289,8 @@ public:
                         TEXT("[OpenBVE IPC] Train-object snapshot request failed.")
                     );
                 }
-                FString UpdatedTrainSnapshotResponse;
-
-                if (SendRequest(
-                    "{\"type\":\"getTrainObjectSnapshot\"}\n",
-                    UpdatedTrainSnapshotResponse))
-                {
-                    TrainObjectSnapshotQueue.Enqueue(
-                        UpdatedTrainSnapshotResponse);
-
-                    UE_LOG(
-                        LogTemp,
-                        Display,
-                        TEXT("[OpenBVE IPC] Updated train-object snapshot received (%d characters)."),
-                        UpdatedTrainSnapshotResponse.Len()
-                    );
-                }
-                else
-                {
-                    UE_LOG(
-                        LogTemp,
-                        Warning,
-                        TEXT("[OpenBVE IPC] Updated train-object snapshot request failed.")
-                    );
-                }
+               
+                
                 LastSnapshotRequestTime = CurrentTime;
             }
             // Wait approximately 100 milliseconds.

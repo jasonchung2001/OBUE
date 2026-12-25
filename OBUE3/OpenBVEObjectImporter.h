@@ -71,6 +71,12 @@ protected:
 private:
     bool bHasImportedSnapshot = false;
     int32 LastProcessedSnapshotRevision = INDEX_NONE;
+    int32 LastProcessedTrainSnapshotRevision = INDEX_NONE;
+    void ImportTrainSnapshot();
+
+    bool ImportSnapshotFromJson(
+        const FString& SnapshotJson,
+        bool bTrainSnapshot);
 
     struct FOpenBVETexturePixels
     {
