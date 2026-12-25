@@ -5,14 +5,18 @@ using System.IO;
 using System.IO.Pipes;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
-using OpenBveApi.Objects;
+using LibRender2.Trains;
 using OpenBveApi.Interface;
+using OpenBveApi.Objects;
+using OpenBveApi.Textures;
+using TrainManager;
+using TrainManager.Car;
+using TrainManager.Trains;
 using static OpenBve.TrainManager;
 using static OpenBve.TrainManager.PlayerTrainState;
-using System.Security.Cryptography;
-using OpenBveApi.Textures;
 
 namespace OpenBve
 {
@@ -1187,6 +1191,76 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 					"[ERROR] " + ex.ToString());
 
 				return null;
+			}
+		}
+
+		private static List<ObjectState> GetActiveTrainExteriorObjects()
+		{
+			var result = new List<ObjectState>();
+
+			var train = TrainManagerBase.PlayerTrain;
+
+			if (train == null || train.Cars == null)
+			{
+				return result;
+			}
+
+			foreach (var car in train.Cars)
+			{
+				if (car == null ||
+					!car.CarSections.TryGetValue(
+						CarSectionType.Exterior,
+						out CarSection section) ||
+					section == null ||
+					section.Groups == null ||
+					section.Groups.Length == 0)
+				{
+					continue;
+				}
+
+				// Group 0 is always active.
+				AddGroupObjects(result, section.Groups[0]);
+
+				// Only the currently selected additional group is active.
+				int additionalGroup = section.CurrentAdditionalGroup + 1;
+
+				if (additionalGroup >= 0 &&
+					additionalGroup < section.Groups.Length &&
+					additionalGroup != 0)
+				{
+					AddGroupObjects(
+						result,
+						section.Groups[additionalGroup]);
+				}
+			}
+
+			return result;
+		}
+
+		private static void AddGroupObjects(
+			List<ObjectState> result,
+			ElementsGroup group)
+		{
+			if (group == null || group.Elements == null)
+			{
+				return;
+			}
+
+			foreach (var element in group.Elements)
+			{
+				if (element == null || element.CurrentState < 0)
+				{
+					continue;
+				}
+
+				ObjectState state = element.internalObject;
+
+				if (state != null &&
+					state.Prototype != null &&
+					state.Prototype.Mesh != null)
+				{
+					result.Add(state);
+				}
 			}
 		}
 		private static StaticObjectSnapshot BuildStaticObjectSnapshot()
