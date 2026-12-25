@@ -47,6 +47,9 @@ namespace OpenBVESimulationHost.Protocol
 
         [DataMember(Order = 14)]
         public double HorizontalViewingAngle { get; set; }
+
+        [DataMember(Order = 15)]
+        public bool IsInterior { get; set; }
     }
     [DataContract]
     public sealed class SimulationState

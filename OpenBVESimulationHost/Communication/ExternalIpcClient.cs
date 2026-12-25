@@ -186,6 +186,9 @@ namespace OpenBVEMigration.Communication
 
         [DataMember(Name = "horizontalViewingAngle")]
         public double HorizontalViewingAngle { get; set; }
+
+        [DataMember(Name = "isInterior")]
+        public bool IsInterior { get; set; }
     }
     [DataContract]
     public sealed class IpcCarState

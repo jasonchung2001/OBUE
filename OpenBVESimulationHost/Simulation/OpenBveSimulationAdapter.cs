@@ -179,6 +179,7 @@ namespace OpenBVESimulationHost.Simulation
 
                     VerticalViewingAngle = response.Camera.VerticalViewingAngle,
                     HorizontalViewingAngle = response.Camera.HorizontalViewingAngle,
+                    IsInterior = response.Camera.IsInterior,
                 };
                 sequence = nextSequence;
 
