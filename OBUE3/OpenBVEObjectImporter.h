@@ -72,6 +72,7 @@ private:
     {
         int32 Width = 0;
         int32 Height = 0;
+        FString TexturePath;
 
         TArray<uint8> RGBA;
         bool bHasTransparency = false;

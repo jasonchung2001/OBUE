@@ -10,6 +10,11 @@
 #include "Components/SceneComponent.h"
 #include "Misc/Base64.h"
 #include "Engine/Texture2D.h"
+#include "IImageWrapper.h"
+#include "IImageWrapperModule.h"
+#include "Misc/FileHelper.h"
+#include "Modules/ModuleManager.h"
+#include "Misc/Paths.h"
 
 namespace
 {
@@ -141,6 +146,53 @@ namespace
 
         OutTangents.Add(FProcMeshTangent(1.0f, 0.0f, 0.0f));
         OutColors.Add(FColor::White);
+    }
+
+    static bool LoadImageFileAsRGBA(
+        const FString& FilePath,
+        TArray<uint8>& OutPixels,
+        int32& OutWidth,
+        int32& OutHeight)
+    {
+        TArray<uint8> CompressedData;
+
+        if (!FFileHelper::LoadFileToArray(CompressedData, *FilePath))
+        {
+            return false;
+        }
+
+        IImageWrapperModule& ImageWrapperModule =
+            FModuleManager::LoadModuleChecked<IImageWrapperModule>(
+                TEXT("ImageWrapper"));
+
+        const EImageFormat ImageFormat =
+            ImageWrapperModule.DetectImageFormat(
+                CompressedData.GetData(),
+                CompressedData.Num());
+
+        if (ImageFormat == EImageFormat::Invalid)
+        {
+            return false;
+        }
+
+        TSharedPtr<IImageWrapper> ImageWrapper =
+            ImageWrapperModule.CreateImageWrapper(ImageFormat);
+
+        if (!ImageWrapper.IsValid() ||
+            !ImageWrapper->SetCompressed(
+                CompressedData.GetData(),
+                CompressedData.Num()))
+        {
+            return false;
+        }
+
+        OutWidth = ImageWrapper->GetWidth();
+        OutHeight = ImageWrapper->GetHeight();
+
+        return ImageWrapper->GetRaw(
+            ERGBFormat::RGBA,
+            8,
+            OutPixels);
     }
 }
 
@@ -933,6 +985,7 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         }
 
         FString TextureId;
+        FString TexturePath;
         FString PixelFormat;
         FString PixelsBase64;
 
@@ -960,6 +1013,42 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         Texture->TryGetNumberField(TEXT("currentFrame"), CurrentFrameNumber);
         Texture->TryGetNumberField(TEXT("totalFrames"), TotalFramesNumber);
         Texture->TryGetNumberField(TEXT("frameInterval"), FrameIntervalNumber);
+        // TexturePath is optional; processed or generated textures may not have one.
+        Texture->TryGetStringField(TEXT("texturePath"), TexturePath);
+
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE Texture Path] %s | %s"),
+            *TextureId,
+            TexturePath.IsEmpty() ? TEXT("<no direct path>") : *TexturePath
+        );
+
+        if (!TexturePath.IsEmpty())
+        {
+            TArray<uint8> DirectPixels;
+            int32 DirectWidth = 0;
+            int32 DirectHeight = 0;
+
+            const bool bLoadedDirectly = LoadImageFileAsRGBA(
+                TexturePath,
+                DirectPixels,
+                DirectWidth,
+                DirectHeight
+            );
+
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE Direct Texture Test] %s | Success: %s | Size: %dx%d | Bytes: %d"),
+                *TextureId,
+                bLoadedDirectly ? TEXT("Yes") : TEXT("No"),
+                DirectWidth,
+                DirectHeight,
+                DirectPixels.Num()
+            );
+        }
 
         if (TextureId.IsEmpty() ||
             WidthNumber <= 0.0 ||
@@ -1040,6 +1129,7 @@ void AOpenBVEObjectImporter::ImportSnapshot()
 
         TextureData.Width = Width;
         TextureData.Height = Height;
+        TextureData.TexturePath = TexturePath;
         int32 TransparentPixelCount = 0;
         int32 SemiTransparentPixelCount = 0;
         int32 OpaquePixelCount = 0;
@@ -1272,4 +1362,7 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         );
 
         PendingTextureMaterials.Remove(TextureId);
+
+
+
     }
