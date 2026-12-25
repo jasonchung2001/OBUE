@@ -258,7 +258,61 @@ public:
                         TEXT("[OpenBVE IPC] Updated static-object snapshot request failed.")
                     );
                 }
+                // Request the player's train exterior-object snapshot.
+                FString TrainSnapshotResponse;
 
+                if (SendRequest(
+                    "{\"type\":\"getTrainObjectSnapshot\"}\n",
+                    TrainSnapshotResponse))
+                {
+                    TrainObjectSnapshotQueue.Enqueue(TrainSnapshotResponse);
+
+                    UE_LOG(
+                        LogTemp,
+                        Display,
+                        TEXT("[OpenBVE IPC] Train snapshot JSON: %s"),
+                        *TrainSnapshotResponse
+                    );
+
+                    UE_LOG(
+                        LogTemp,
+                        Display,
+                        TEXT("[OpenBVE IPC] Train-object snapshot received (%d characters)."),
+                        TrainSnapshotResponse.Len()
+                    );
+                }
+                else
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[OpenBVE IPC] Train-object snapshot request failed.")
+                    );
+                }
+                FString UpdatedTrainSnapshotResponse;
+
+                if (SendRequest(
+                    "{\"type\":\"getTrainObjectSnapshot\"}\n",
+                    UpdatedTrainSnapshotResponse))
+                {
+                    TrainObjectSnapshotQueue.Enqueue(
+                        UpdatedTrainSnapshotResponse);
+
+                    UE_LOG(
+                        LogTemp,
+                        Display,
+                        TEXT("[OpenBVE IPC] Updated train-object snapshot received (%d characters)."),
+                        UpdatedTrainSnapshotResponse.Len()
+                    );
+                }
+                else
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[OpenBVE IPC] Updated train-object snapshot request failed.")
+                    );
+                }
                 LastSnapshotRequestTime = CurrentTime;
             }
             // Wait approximately 100 milliseconds.
@@ -333,6 +387,10 @@ public:
         return StaticObjectSnapshotQueue.Dequeue(OutResponse);
     }
 
+    bool DequeueTrainObjectSnapshot(FString& OutResponse)
+    {
+        return TrainObjectSnapshotQueue.Dequeue(OutResponse);
+    }
     bool DequeueTextureResponse(FString& OutResponse)
     {
         return TextureResponseQueue.Dequeue(OutResponse);
@@ -347,6 +405,7 @@ private:
     TQueue<FString, EQueueMode::Mpsc> ResponseQueue;
 
     TQueue<FString, EQueueMode::Mpsc> StaticObjectSnapshotQueue;
+    TQueue<FString, EQueueMode::Mpsc> TrainObjectSnapshotQueue;
 
     TQueue<FString, EQueueMode::Mpsc> TextureRequestQueue;
 
@@ -560,6 +619,14 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
         StaticObjectSnapshotJson = SnapshotResponse;
         StaticObjectSnapshotReceived = true;
         ++StaticObjectSnapshotRevision;
+    }
+    FString TrainSnapshotResponse;
+
+    while (Worker->DequeueTrainObjectSnapshot(TrainSnapshotResponse))
+    {
+        TrainObjectSnapshotJson = TrainSnapshotResponse;
+        TrainObjectSnapshotReceived = true;
+        ++TrainObjectSnapshotRevision;
     }
 }
 
