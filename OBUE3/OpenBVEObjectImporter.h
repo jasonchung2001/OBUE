@@ -73,8 +73,8 @@ private:
     bool bHasImportedSnapshot = false;
     int32 LastProcessedSnapshotRevision = INDEX_NONE;
     int32 LastProcessedTrainSnapshotRevision = INDEX_NONE;
-    // Only one snapshot may be imported at a time.
-    bool bSnapshotImportActive = false;
+    // Sequential snapshot processing.
+    bool bSnapshotProcessingActive = false;
     bool bActiveSnapshotIsTrain = false;
     int32 ActiveSnapshotRevision = INDEX_NONE;
     FString ActiveSnapshotJson;
@@ -85,11 +85,7 @@ private:
     int32 CachedSceneryRevision = INDEX_NONE;
     int32 CachedTrainRevision = INDEX_NONE;
 
-    // Sequential snapshot processing.
-    bool bSnapshotProcessingActive = false;
-    bool bActiveSnapshotIsTrain = false;
-    int32 ActiveSnapshotRevision = INDEX_NONE;
-    FString ActiveSnapshotJson;
+    
 
     void ImportTrainSnapshot();
 
