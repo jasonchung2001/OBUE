@@ -1044,8 +1044,7 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         if (!Texture->TryGetStringField(TEXT("textureId"), TextureId) ||
             !Texture->TryGetNumberField(TEXT("width"), WidthNumber) ||
             !Texture->TryGetNumberField(TEXT("height"), HeightNumber) ||
-            !Texture->TryGetStringField(TEXT("pixelFormat"), PixelFormat) ||
-            !Texture->TryGetStringField(TEXT("pixels"), PixelsBase64))
+            !Texture->TryGetStringField(TEXT("pixelFormat"), PixelFormat)
         {
             UE_LOG(
                 LogTemp,
@@ -1144,32 +1143,48 @@ void AOpenBVEObjectImporter::ImportSnapshot()
         }
 
         TArray<uint8> DecodedPixels;
+        bool bLoadedDirectly = false;
 
-        if (!FBase64::Decode(PixelsBase64, DecodedPixels))
+        if (!TexturePath.IsEmpty())
+        {
+            int32 DirectWidth = 0;
+            int32 DirectHeight = 0;
+            TArray<uint8> DirectPixels;
+
+            bLoadedDirectly = LoadImageFileAsRGBA(
+                TexturePath,
+                DirectPixels,
+                DirectWidth,
+                DirectHeight
+            );
+
+            if (bLoadedDirectly &&
+                DirectWidth == Width &&
+                DirectHeight == Height &&
+                DirectPixels.Num() == ExpectedBytes)
+            {
+                DecodedPixels = MoveTemp(DirectPixels);
+            }
+            else
+            {
+                bLoadedDirectly = false;
+            }
+        }
+
+        if (!bLoadedDirectly &&
+            !FBase64::Decode(PixelsBase64, DecodedPixels))
         {
             UE_LOG(
                 LogTemp,
                 Error,
-                TEXT("[OpenBVE Textures] Base64 decoding failed: %s"),
+                TEXT("[OpenBVE Textures] Direct loading and Base64 fallback failed: %s"),
                 *TextureId
             );
 
             return false;
         }
 
-        if (DecodedPixels.Num() != ExpectedBytes)
-        {
-            UE_LOG(
-                LogTemp,
-                Error,
-                TEXT("[OpenBVE Textures] Pixel byte count mismatch for %s. Expected %lld, received %d."),
-                *TextureId,
-                static_cast<long long>(ExpectedBytes),
-                DecodedPixels.Num()
-            );
-
-            return false;
-        }
+        
 
         FOpenBVETexturePixels TextureData;
 
