@@ -176,6 +176,11 @@ namespace OpenBve
 			{
 				get; set;
 			}
+			[DataMember(Name = "includePixels")]
+			public bool IncludePixels
+			{
+				get; set;
+			}
 
 		}
 		[DataContract]
@@ -654,11 +659,7 @@ namespace OpenBve
 			{
 				get; set;
 			}
-			[DataMember(Name = "texturePath")]
-			public string TexturePath
-			{
-				get; set;
-			}
+		
 		}
 
 		public static void Start()
@@ -887,7 +888,12 @@ StaticObjects = Program.Renderer == null ? null : BuildStaticObjectSnapshot()
 					Width = texture.Width,
 					Height = texture.Height,
 					PixelFormat = texture.PixelFormat,
-					Pixels = texture.PixelsBase64,
+					Pixels =
+	request.IncludePixels ||
+	string.IsNullOrEmpty(texture.TexturePath)
+		? texture.PixelsBase64
+		: null,
+
 					TexturePath = texture.TexturePath,
 
 
