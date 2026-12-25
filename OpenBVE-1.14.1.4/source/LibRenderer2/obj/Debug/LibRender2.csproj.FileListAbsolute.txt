@@ -1,0 +1,16 @@
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\bin_debug\LibRender2.dll.config
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\bin_debug\LibRender2.dll
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\bin_debug\LibRender2.pdb
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\source\LibRender2\obj\Debug\LibRender2.csproj.AssemblyReference.cache
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\source\LibRender2\obj\Debug\LibRender2.csproj.CoreCompileInputs.cache
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\source\LibRender2\obj\Debug\LibRender2.csproj.Up2Date
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\source\LibRender2\obj\Debug\LibRender2.dll
+C:\Users\jason\Downloads\OpenBVE-1.14.1.4\source\LibRender2\obj\Debug\LibRender2.pdb
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\bin_debug\LibRender2.dll.config
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\bin_debug\LibRender2.dll
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\bin_debug\LibRender2.pdb
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\source\LibRender2\obj\Debug\LibRender2.csproj.AssemblyReference.cache
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\source\LibRender2\obj\Debug\LibRender2.csproj.CoreCompileInputs.cache
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\source\LibRender2\obj\Debug\LibRender2.csproj.Up2Date
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\source\LibRender2\obj\Debug\LibRender2.dll
+C:\Users\jason\Downloads\OpenBVEMigration_M1\OpenBVE-1.14.1.4\source\LibRender2\obj\Debug\LibRender2.pdb
