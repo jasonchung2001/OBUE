@@ -189,6 +189,52 @@ namespace
         OutWidth = ImageWrapper->GetWidth();
         OutHeight = ImageWrapper->GetHeight();
 
+        if (ImageFormat == EImageFormat::BMP)
+{
+    if (!ImageWrapper->GetRaw(
+        ERGBFormat::BGRA,
+        8,
+        OutPixels))
+    {
+        return false;
+    }
+
+    // Convert BGRA to RGBA for Unreal texture creation.
+    for (int32 PixelIndex = 0;
+        PixelIndex + 3 < OutPixels.Num();
+        PixelIndex += 4)
+    {
+        Swap(
+            OutPixels[PixelIndex],
+            OutPixels[PixelIndex + 2]);
+    }
+
+    return true;
+}
+
+        if (ImageFormat == EImageFormat::BMP)
+        {
+            if (!ImageWrapper->GetRaw(
+                ERGBFormat::BGRA,
+                8,
+                OutPixels))
+            {
+                return false;
+            }
+
+            // Convert BGRA to RGBA for Unreal texture creation.
+            for (int32 PixelIndex = 0;
+                PixelIndex + 3 < OutPixels.Num();
+                PixelIndex += 4)
+            {
+                Swap(
+                    OutPixels[PixelIndex],
+                    OutPixels[PixelIndex + 2]);
+            }
+
+            return true;
+        }
+
         return ImageWrapper->GetRaw(
             ERGBFormat::RGBA,
             8,
