@@ -1111,7 +1111,6 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                         }
                     }
 
-                    ProcMesh->SetMaterial(MaterialIndex, MID);
                     SnapshotMaterialCache.Add(MaterialKey, MID);
                 }
                 if (MID)
