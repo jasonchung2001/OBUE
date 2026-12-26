@@ -901,7 +901,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
                 // Update the existing component's position from the latest snapshot.
                 // This is important because train objects move between snapshots.
-                if (bTrainSnapshot)
+                
+                
                 {
                     TArray<double> PositionValues;
                     TArray<double> ModelMatrixValues;
@@ -923,7 +924,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                         OpenBVEPosition = FVector(
                             ModelMatrixValues[12],
                             ModelMatrixValues[13],
-                            ModelMatrixValues[14]);
+                            -ModelMatrixValues[14]);
+
                         bHasPosition = true;
                     }
                     else if (ReadNumberArray(
@@ -1502,18 +1504,26 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 ModelMatrixValues[14]
             );
         }
-        // Train-object Position offsets are stored in modelMatrix
-        // translation; scenery placement remains based on worldPosition.
-        const FVector OpenBVEPosition =
-            bTrainSnapshot && ModelMatrixValues.Num() >= 16
-                ? FVector(
-                    ModelMatrixValues[12],
-                    ModelMatrixValues[13],
-                    ModelMatrixValues[14])
-                : FVector(
-                    PositionValues[0],
-                    PositionValues[1],
-                    PositionValues[2]);
+        // Use the complete modelMatrix translation for scenery.
+// Animated state offsets are included in this translation.
+// Preserve the existing train-object convention.
+        FVector OpenBVEPosition;
+
+        if (ModelMatrixValues.Num() >= 16)
+        {
+            OpenBVEPosition = FVector(
+                ModelMatrixValues[12],
+                ModelMatrixValues[13],
+                -ModelMatrixValues[14]);
+        }
+        else
+        {
+            OpenBVEPosition = FVector(
+                PositionValues[0],
+                PositionValues[1],
+                PositionValues[2]);
+        }
+        
 
         ProcMesh->SetWorldLocation(
             GetActorTransform().TransformPosition(
