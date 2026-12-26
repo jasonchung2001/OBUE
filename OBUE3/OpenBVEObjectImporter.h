@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Containers/Queue.h"
 #include "OpenBVEObjectImporter.generated.h"
 
 class AOpenBVEIpcActor;
@@ -110,7 +111,19 @@ private:
         int32 CurrentFrame = 0;
         int32 TotalFrames = 1;
         double FrameInterval = 0.0;
+        int32 TransparentPixelCount = 0;
+        int32 SemiTransparentPixelCount = 0;
+        int32 OpaquePixelCount = 0;
+        bool bNeedsFallback = false;
+        bool bDecodeFailed = false;
     };
+
+    using FOpenBVETextureDecodeQueue = TQueue<
+        TPair<FString, FOpenBVETexturePixels>, EQueueMode::Mpsc>;
+
+    // Worker threads only enqueue plain CPU data; the game thread owns all UObject work.
+    TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> CompletedTextureDecodeQueue;
+    TSet<FString> PendingTextureDecodeIds;
 
     TMap<FString, FOpenBVETexturePixels> DecodedTextures;
 
