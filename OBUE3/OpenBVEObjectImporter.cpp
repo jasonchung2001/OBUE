@@ -1683,9 +1683,36 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 const bool bIsAdditive =
                     static_cast<int32>(BlendModeValue) == 1;
 
-                // OpenBVE MaterialFlags::Emissive = 1
-                const bool bIsEmissive =
+                // OpenBVE's emissive flag is preferred, but some exported
+                // materials carry a non-black emissiveColor with Flags == 0.
+                TArray<double> EmissiveValues;
+                const bool bHasEmissiveColor =
+                    ReadNumberArray(
+                        MaterialObject,
+                        TEXT("emissiveColor"),
+                        EmissiveValues);
+
+                const bool bHasNonBlackEmissiveColor =
+                    bHasEmissiveColor &&
+                    EmissiveValues.Num() >= 3 &&
+                    (EmissiveValues[0] > 0.0 ||
+                     EmissiveValues[1] > 0.0 ||
+                     EmissiveValues[2] > 0.0);
+
+                const bool bHasEmissiveFlag =
                     (static_cast<int32>(FlagsValue) & 1) != 0;
+                const bool bIsEmissive =
+                    bHasEmissiveFlag || bHasNonBlackEmissiveColor;
+
+                UE_LOG(
+                    LogTemp,
+                    Display,
+                    TEXT("[OpenBVE Emissive Detection] Mesh %d | Material %d | Flag: %s | NonBlackColor: %s | IsEmissive: %s"),
+                    static_cast<int32>(MeshIdNumber),
+                    MaterialIndex,
+                    bHasEmissiveFlag ? TEXT("true") : TEXT("false"),
+                    bHasNonBlackEmissiveColor ? TEXT("true") : TEXT("false"),
+                    bIsEmissive ? TEXT("true") : TEXT("false"));
 
                 const bool bHasMaterialAlpha =
                     Color.A < 0.999f;
@@ -1774,14 +1801,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                         TEXT("UseTextureAlpha"),
                         bUseTextureAlpha ? 1.0f : 0.0f);
 
-
-                    TArray<double> EmissiveValues;
-
-                    const bool bHasEmissiveColor =
-                        ReadNumberArray(
-                            MaterialObject,
-                            TEXT("emissiveColor"),
-                            EmissiveValues);
 
                     if (bHasEmissiveColor && EmissiveValues.Num() >= 4)
                     {
@@ -1905,8 +1924,26 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                                     TEXT("emissiveColor"),
                                     ComponentEmissiveValues);
 
+                            const bool bComponentHasNonBlackEmissiveColor =
+                                bHasComponentEmissiveColor &&
+                                ComponentEmissiveValues.Num() >= 3 &&
+                                (ComponentEmissiveValues[0] > 0.0 ||
+                                 ComponentEmissiveValues[1] > 0.0 ||
+                                 ComponentEmissiveValues[2] > 0.0);
+
                             const bool bComponentIsEmissive =
-                                (static_cast<int32>(FlagsValue) & 1) != 0;
+                                (static_cast<int32>(FlagsValue) & 1) != 0 ||
+                                bComponentHasNonBlackEmissiveColor;
+
+                            UE_LOG(
+                                LogTemp,
+                                Display,
+                                TEXT("[OpenBVE Emissive Detection] Component Mesh %d | Material %d | Flag: %s | NonBlackColor: %s | IsEmissive: %s"),
+                                static_cast<int32>(CurrentMeshId),
+                                MaterialIndex,
+                                ((static_cast<int32>(FlagsValue) & 1) != 0) ? TEXT("true") : TEXT("false"),
+                                bComponentHasNonBlackEmissiveColor ? TEXT("true") : TEXT("false"),
+                                bComponentIsEmissive ? TEXT("true") : TEXT("false"));
 
                             FLinearColor ComponentEmissiveColor = FLinearColor::Black;
                             if (bComponentIsEmissive &&
