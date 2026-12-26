@@ -2400,6 +2400,8 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
             }
         }
 
+        const double TextureCreateStartSeconds = FPlatformTime::Seconds();
+
         // Create a transient Unreal texture.
         UTexture2D* NewTexture = UTexture2D::CreateTransient(
             Pixels.Width,
@@ -2464,8 +2466,31 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
 
         Mip.BulkData.Unlock();
 
-        // Upload the pixel data to the GPU.
+        const double TextureCpuSetupMs =
+            (FPlatformTime::Seconds() - TextureCreateStartSeconds) * 1000.0;
+
+        // Submit the pixel data for GPU upload.
+        const double TextureUpdateStartSeconds = FPlatformTime::Seconds();
         NewTexture->UpdateResource();
+        const double TextureUpdateSubmitMs =
+            (FPlatformTime::Seconds() - TextureUpdateStartSeconds) * 1000.0;
+        const double TextureCreateTotalMs =
+            (FPlatformTime::Seconds() - TextureCreateStartSeconds) * 1000.0;
+
+        if (TextureCreateTotalMs >= 2.0)
+        {
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE PERF] TEXTURE_CREATE | %s | %dx%d | %.2f MiB | CPU setup: %.2f ms | UpdateResource submit: %.2f ms | Total: %.2f ms"),
+                *TextureId,
+                Pixels.Width,
+                Pixels.Height,
+                static_cast<double>(ExpectedBytes) / (1024.0 * 1024.0),
+                TextureCpuSetupMs,
+                TextureUpdateSubmitMs,
+                TextureCreateTotalMs);
+        }
 
         CreatedTextures.Add(TextureId, NewTexture);
 
