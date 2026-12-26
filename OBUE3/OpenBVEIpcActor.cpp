@@ -235,83 +235,20 @@ public:
             }
 
             ResponseQueue.Enqueue(StateResponse);
-            // Refresh the visible static-object snapshot every 0.5 seconds.
+            // Request the player's train-object snapshot every 0.1 seconds.
+            // Static scenery is loaded once after connecting; it is not polled
+            // continuously because its snapshot is large and normally unchanged.
             const double CurrentTime = FPlatformTime::Seconds();
 
-            if (CurrentTime - LastSnapshotRequestTime >= 0.5)
+            if (CurrentTime - LastSnapshotRequestTime >= 0.1)
             {
-                FString UpdatedSnapshotResponse;
-
-                if (SendRequest(
-                    "{\"type\":\"getStaticObjectSnapshot\"}\n",
-                    UpdatedSnapshotResponse))
-                {
-                    StaticObjectSnapshotQueue.Enqueue(
-                        UpdatedSnapshotResponse);
-
-                    UE_LOG(
-                        LogTemp,
-                        Display,
-                        TEXT("[OpenBVE IPC] Updated static-object snapshot received (%d characters)."),
-                        UpdatedSnapshotResponse.Len()
-                    );
-                }
-                else
-                {
-                    UE_LOG(
-                        LogTemp,
-                        Warning,
-                        TEXT("[OpenBVE IPC] Updated static-object snapshot request failed.")
-                    );
-                }
-                // Request the player's train exterior-object snapshot.
                 FString TrainSnapshotResponse;
 
                 if (SendRequest(
                     "{\"type\":\"getTrainObjectSnapshot\"}\n",
                     TrainSnapshotResponse))
                 {
-                    const int32 DebugPosition =
-                        TrainSnapshotResponse.Find(TEXT("\"instanceId\":209"));
-
-                    const int32 InteriorTruePosition =
-                        TrainSnapshotResponse.Find(TEXT("\"isInterior\":true"));
-
-                    UE_LOG(
-                        LogTemp,
-                        Warning,
-                        TEXT("[OBUE IPC CHECK] Length=%d | Instance209=%d | InteriorTrue=%d"),
-                        TrainSnapshotResponse.Len(),
-                        DebugPosition,
-                        InteriorTruePosition
-                    );
-
-                    UE_LOG(
-                        LogTemp,
-                        Warning,
-                        TEXT("[OBUE IPC CHECK] Header: %s"),
-                        *TrainSnapshotResponse.Left(300)
-                    );
-
                     TrainObjectSnapshotQueue.Enqueue(TrainSnapshotResponse);
-                }
-
-                if (SendRequest(
-                    "{\"type\":\"getTrainObjectSnapshot\"}\n",
-                    TrainSnapshotResponse))
-                {
-                    TrainObjectSnapshotQueue.Enqueue(TrainSnapshotResponse);
-
-                    const int32 Pos = TrainSnapshotResponse.Find(
-                        TEXT("\"instanceId\":209"));
-
-                    if (Pos >= 0)
-                    {
-                        UE_LOG(LogTemp, Warning,
-                            TEXT("[OBUE INSTANCE 209] %s"),
-                            *TrainSnapshotResponse.Mid(
-                                FMath::Max(0, Pos - 100), 500));
-                    }
 
                     UE_LOG(
                         LogTemp,
@@ -328,13 +265,12 @@ public:
                         TEXT("[OpenBVE IPC] Train-object snapshot request failed.")
                     );
                 }
-               
-                
+
                 LastSnapshotRequestTime = CurrentTime;
             }
-            // Wait approximately 100 milliseconds.
 
-            for (int32 i = 0; i < 10 && !bStopRequested; i++)
+            // Keep the worker responsive between IPC requests.
+            for (int32 i = 0; i < 5 && !bStopRequested; i++)
             {
                 FPlatformProcess::Sleep(0.01f);
             }
