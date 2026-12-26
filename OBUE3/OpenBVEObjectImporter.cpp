@@ -686,106 +686,166 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         }
     }
 
-    // Preload textures from every mesh definition supplied by this
-    // snapshot, not just meshes currently referenced by visible instances.
-    // This moves texture requests ahead of the train reaching new objects.
-    // MeshesById also retains definitions cached from earlier snapshots.
-    // ============================================================
+    // Identify the meshes referenced by this snapshot. Their textures are
+    // required for correct material selection (especially texture alpha).
+    // Other mesh textures are still requested in advance, but must not hold
+    // up importing the current snapshot.
+    TSet<int32> SnapshotMeshIds;
+
+    for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
+    {
+        if (!InstanceValue.IsValid() || InstanceValue->Type != EJson::Object)
+        {
+            continue;
+        }
+
+        const TSharedPtr<FJsonObject> Instance = InstanceValue->AsObject();
+        double MeshIdNumber = INDEX_NONE;
+
+        if (Instance.IsValid() &&
+            Instance->TryGetNumberField(TEXT("meshId"), MeshIdNumber))
+        {
+            SnapshotMeshIds.Add(static_cast<int32>(MeshIdNumber));
+        }
+    }
+
+    TSet<FString> RequiredTextureIds;
+
+    auto CollectMeshTextureIds =
+        [](const TSharedPtr<FJsonObject>& Mesh, TSet<FString>& OutTextureIds)
+    {
+        if (!Mesh.IsValid())
+        {
+            return;
+        }
+
+        const TArray<TSharedPtr<FJsonValue>>* Materials =
+            GetArrayField(Mesh, TEXT("materials"));
+
+        if (!Materials)
+        {
+            return;
+        }
+
+        const TCHAR* TextureFields[] =
+        {
+            TEXT("daytimeTextureId"),
+            TEXT("nighttimeTextureId"),
+            TEXT("lightMapTextureId")
+        };
+
+        for (const TSharedPtr<FJsonValue>& MaterialValue : *Materials)
+        {
+            if (!MaterialValue.IsValid() ||
+                MaterialValue->Type != EJson::Object)
+            {
+                continue;
+            }
+
+            const TSharedPtr<FJsonObject> Material = MaterialValue->AsObject();
+
+            for (const TCHAR* Field : TextureFields)
+            {
+                FString TextureId;
+
+                if (Material->TryGetStringField(Field, TextureId) &&
+                    !TextureId.IsEmpty())
+                {
+                    OutTextureIds.Add(TextureId);
+                }
+            }
+        }
+    };
+
+    // Collect textures for the meshes actually referenced by this snapshot.
+    for (int32 MeshId : SnapshotMeshIds)
+    {
+        if (const TSharedPtr<FJsonObject>* Mesh = MeshesById.Find(MeshId))
+        {
+            CollectMeshTextureIds(*Mesh, RequiredTextureIds);
+        }
+    }
 
     if (IsValid(IpcActor))
     {
+        // Request current-snapshot textures first so their materials can be
+        // selected and the visible geometry can be imported promptly.
+        for (const FString& TextureId : RequiredTextureIds)
+        {
+            if (DecodedTextures.Contains(TextureId) ||
+                RequestedTextureIds.Contains(TextureId))
+            {
+                continue;
+            }
+
+            RequestedTextureIds.Add(TextureId);
+            IpcActor->RequestTexture(TextureId);
+
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE Textures] Requested required texture: %s"),
+                *TextureId
+            );
+        }
+
+        // Continue preloading textures for all cached mesh definitions.
+        // These requests are lower priority than the current snapshot's
+        // textures and no longer block its import.
         for (const TPair<int32, TSharedPtr<FJsonObject>>& MeshPair : MeshesById)
         {
-            const TSharedPtr<FJsonObject>& Mesh = MeshPair.Value;
+            TSet<FString> MeshTextureIds;
+            CollectMeshTextureIds(MeshPair.Value, MeshTextureIds);
 
-            if (!Mesh.IsValid())
+            for (const FString& TextureId : MeshTextureIds)
             {
-                continue;
-            }
-
-            const TArray<TSharedPtr<FJsonValue>>* Materials =
-                GetArrayField(Mesh, TEXT("materials"));
-
-            if (!Materials)
-            {
-                continue;
-            }
-
-            for (const TSharedPtr<FJsonValue>& MaterialValue : *Materials)
-            {
-                if (!MaterialValue.IsValid() ||
-                    MaterialValue->Type != EJson::Object)
+                if (DecodedTextures.Contains(TextureId) ||
+                    RequestedTextureIds.Contains(TextureId))
                 {
                     continue;
                 }
 
-                const TSharedPtr<FJsonObject> Material =
-                    MaterialValue->AsObject();
+                RequestedTextureIds.Add(TextureId);
+                IpcActor->RequestTexture(TextureId);
 
-                const TCHAR* TextureFields[] =
-                {
-                    TEXT("daytimeTextureId"),
-                    TEXT("nighttimeTextureId"),
-                    TEXT("lightMapTextureId")
-                };
-
-                for (const TCHAR* Field : TextureFields)
-                {
-                    FString TextureId;
-
-                    if (!Material->TryGetStringField(Field, TextureId) ||
-                        TextureId.IsEmpty())
-                    {
-                        continue;
-                    }
-
-                    if (RequestedTextureIds.Contains(TextureId))
-                    {
-                        continue;
-                    }
-
-                    RequestedTextureIds.Add(TextureId);
-
-                    IpcActor->RequestTexture(TextureId);
-
-                    UE_LOG(
-                        LogTemp,
-                        Display,
-                        TEXT("[OpenBVE Textures] Requested texture: %s"),
-                        *TextureId
-                    );
-                }
+                UE_LOG(
+                    LogTemp,
+                    Display,
+                    TEXT("[OpenBVE Textures] Preloading texture: %s"),
+                    *TextureId
+                );
             }
         }
     }
-    // Wait until all requested textures have been decoded.
-// This allows material selection to use their actual alpha data.
-    int32 MissingTextureCount = 0;
 
-    for (const FString& TextureId : RequestedTextureIds)
+    // Wait only for textures referenced by this snapshot. Textures belonging
+    // to distant/future objects continue loading in the background.
+    int32 MissingRequiredTextureCount = 0;
+
+    for (const FString& TextureId : RequiredTextureIds)
     {
         if (!DecodedTextures.Contains(TextureId))
         {
-            if (MissingTextureCount < 10)
+            if (MissingRequiredTextureCount < 10)
             {
                 UE_LOG(
                     LogTemp,
                     Warning,
-                    TEXT("[OpenBVE Textures] Still waiting for: %s"),
+                    TEXT("[OpenBVE Textures] Still waiting for required texture: %s"),
                     *TextureId);
             }
 
-            ++MissingTextureCount;
+            ++MissingRequiredTextureCount;
         }
     }
 
-    if (MissingTextureCount > 0)
+    if (MissingRequiredTextureCount > 0)
     {
         UE_LOG(
             LogTemp,
-            Warning,
-            TEXT("[OpenBVE Textures] Waiting for %d textures."),
-            MissingTextureCount);
+            Display,
+            TEXT("[OpenBVE Textures] Waiting for %d current-snapshot textures; other preloads continue."),
+            MissingRequiredTextureCount);
 
         return;
     }
