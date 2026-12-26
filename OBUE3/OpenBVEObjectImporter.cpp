@@ -237,6 +237,7 @@ void AOpenBVEObjectImporter::BeginPlay()
 
 void AOpenBVEObjectImporter::Tick(float DeltaTime)
 {
+    const double ImporterTickStartSeconds = FPlatformTime::Seconds();
     Super::Tick(DeltaTime);
 
     // Hide train exterior objects in interior camera modes.
@@ -270,14 +271,45 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
     // Process texture responses received by the IPC worker.
 // This runs on the Unreal game thread.
 
+    int32 TextureResponsesProcessed = 0;
+    const double TextureProcessingStartSeconds = FPlatformTime::Seconds();
+
     if (IsValid(IpcActor))
     {
         FString TextureResponse;
 
         while (IpcActor->DequeueTextureResponse(TextureResponse))
         {
-            ParseTextureResponse(TextureResponse);
+            const double SingleTextureStartSeconds = FPlatformTime::Seconds();
+            const bool bTextureProcessed = ParseTextureResponse(TextureResponse);
+            const double SingleTextureMs =
+                (FPlatformTime::Seconds() - SingleTextureStartSeconds) * 1000.0;
+            ++TextureResponsesProcessed;
+
+            if (SingleTextureMs >= 2.0)
+            {
+                UE_LOG(
+                    LogTemp,
+                    Display,
+                    TEXT("[OpenBVE PERF] TEXTURE | Response: %.1f ms | Characters: %d | Parsed: %d"),
+                    SingleTextureMs,
+                    TextureResponse.Len(),
+                    bTextureProcessed ? 1 : 0);
+            }
         }
+    }
+
+    const double TextureProcessingMs =
+        (FPlatformTime::Seconds() - TextureProcessingStartSeconds) * 1000.0;
+
+    if (TextureResponsesProcessed > 0 && TextureProcessingMs >= 1.0)
+    {
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE PERF] TEXTURES | Responses: %d | Total: %.1f ms"),
+            TextureResponsesProcessed,
+            TextureProcessingMs);
     }
 
     if (bImportAutomatically && IsValid(IpcActor))
@@ -347,6 +379,19 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                 ActiveSnapshotJson.Empty();
             }
         }
+    }
+
+    const double ImporterTickMs =
+        (FPlatformTime::Seconds() - ImporterTickStartSeconds) * 1000.0;
+    if (ImporterTickMs >= 10.0)
+    {
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE PERF] IMPORTER TICK | Total: %.1f ms | Texture responses: %d | DeltaTime: %.1f ms"),
+            ImporterTickMs,
+            TextureResponsesProcessed,
+            DeltaTime * 1000.0);
     }
 }
 
@@ -502,6 +547,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
     // Reuse the cached parsed JSON.
     TSharedPtr<FJsonObject> Root = CachedRoot;
+    const double SnapshotPreparationStartSeconds = FPlatformTime::Seconds();
 
     UE_LOG(LogTemp, Warning,
         TEXT("[OpenBVE Objects] Parsing %s snapshot. JSON length: %d"),
@@ -837,6 +883,23 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
             ++MissingRequiredTextureCount;
         }
+    }
+
+    const double SnapshotPreparationMs =
+        (FPlatformTime::Seconds() - SnapshotPreparationStartSeconds) * 1000.0;
+
+    if (SnapshotPreparationMs >= 1.0)
+    {
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE PERF] %s | Snapshot preparation: %.1f ms | Instances: %d | Mesh definitions: %d | Required textures: %d | Missing textures: %d"),
+            bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+            SnapshotPreparationMs,
+            InstanceArray ? InstanceArray->Num() : 0,
+            MeshArray ? MeshArray->Num() : 0,
+            RequiredTextureIds.Num(),
+            MissingRequiredTextureCount);
     }
 
     if (MissingRequiredTextureCount > 0)
