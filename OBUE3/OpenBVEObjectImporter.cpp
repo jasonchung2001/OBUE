@@ -1554,6 +1554,22 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                                 TEXT("OpenBVENightBlend"),
                                 NightBlend);
 
+                            // Register the child MID for pending daytime texture updates.
+                            if (!DaytimeTextureId.IsEmpty() &&
+                                !CreatedTextures.Contains(DaytimeTextureId))
+                            {
+                                PendingTextureMaterials.FindOrAdd(
+                                    DaytimeTextureId).AddUnique(ComponentMID);
+                            }
+
+                            // Register the child MID for pending nighttime texture updates.
+                            if (!NighttimeTextureId.IsEmpty() &&
+                                !CreatedTextures.Contains(NighttimeTextureId))
+                            {
+                                PendingNightTextureMaterials.FindOrAdd(
+                                    NighttimeTextureId).AddUnique(ComponentMID);
+                            }
+
                             ProcMesh->SetMaterial(
                                 MaterialIndex,
                                 ComponentMID);
