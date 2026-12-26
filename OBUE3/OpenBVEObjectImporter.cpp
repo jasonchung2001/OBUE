@@ -770,6 +770,13 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         bPreparedTextureWaitCacheValid = false;
         PreparedRequiredTextureIds.Reset();
     }
+    else if (bPreparedTextureWaitCacheValid)
+    {
+        // A different snapshot revision became active before the previous
+        // wait completed. Discard the old revision's required-texture set.
+        bPreparedTextureWaitCacheValid = false;
+        PreparedRequiredTextureIds.Reset();
+    }
 
     UE_LOG(
         LogTemp,
