@@ -1725,29 +1725,90 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 {
                     if (bTrainSnapshot)
                     {
+                        // A dynamic material instance cannot be the parent of
+                        // another dynamic material instance. Create the per-component
+                        // instance from the original base material instead.
                         UMaterialInstanceDynamic* ComponentMID =
-                            UMaterialInstanceDynamic::Create(MID, ProcMesh);
+                            UMaterialInstanceDynamic::Create(ParentMaterial, ProcMesh);
 
                         if (ComponentMID)
                         {
+                            // Copy the material parameters configured on the cached MID.
+                            ComponentMID->SetVectorParameterValue(TEXT("BaseColor"), Color);
+                            ComponentMID->SetVectorParameterValue(TEXT("Color"), Color);
+                            ComponentMID->SetScalarParameterValue(TEXT("Opacity"), Color.A);
+                            ComponentMID->SetScalarParameterValue(
+                                TEXT("UseTextureAlpha"),
+                                bUseTextureAlpha ? 1.0f : 0.0f);
                             ComponentMID->SetScalarParameterValue(
                                 TEXT("OpenBVENightBlend"),
                                 NightBlend);
 
-                            // Register the child MID for pending daytime texture updates.
-                            if (!DaytimeTextureId.IsEmpty() &&
-                                !CreatedTextures.Contains(DaytimeTextureId))
+                            // Preserve the OpenBVE emissive material flag and color.
+                            TArray<double> ComponentEmissiveValues;
+                            const bool bHasComponentEmissiveColor =
+                                ReadNumberArray(
+                                    MaterialObject,
+                                    TEXT("emissiveColor"),
+                                    ComponentEmissiveValues);
+
+                            const bool bComponentIsEmissive =
+                                (static_cast<int32>(FlagsValue) & 1) != 0;
+
+                            FLinearColor ComponentEmissiveColor = FLinearColor::Black;
+                            if (bComponentIsEmissive &&
+                                bHasComponentEmissiveColor &&
+                                ComponentEmissiveValues.Num() >= 3)
                             {
-                                PendingTextureMaterials.FindOrAdd(
-                                    DaytimeTextureId).AddUnique(ComponentMID);
+                                ComponentEmissiveColor = FLinearColor(
+                                    ComponentEmissiveValues[0] / 255.0,
+                                    ComponentEmissiveValues[1] / 255.0,
+                                    ComponentEmissiveValues[2] / 255.0,
+                                    1.0);
                             }
 
-                            // Register the child MID for pending nighttime texture updates.
-                            if (!NighttimeTextureId.IsEmpty() &&
-                                !CreatedTextures.Contains(NighttimeTextureId))
+                            ComponentMID->SetVectorParameterValue(
+                                TEXT("EmissiveColor"),
+                                ComponentEmissiveColor);
+
+                            // Apply textures that are already available, or register
+                            // this component MID for the asynchronous texture arrival.
+                            if (!DaytimeTextureId.IsEmpty())
                             {
-                                PendingNightTextureMaterials.FindOrAdd(
-                                    NighttimeTextureId).AddUnique(ComponentMID);
+                                if (TObjectPtr<UTexture2D>* ExistingTexture =
+                                    CreatedTextures.Find(DaytimeTextureId))
+                                {
+                                    if (IsValid(ExistingTexture->Get()))
+                                    {
+                                        ComponentMID->SetTextureParameterValue(
+                                            TextureParameterName,
+                                            ExistingTexture->Get());
+                                    }
+                                }
+                                else
+                                {
+                                    PendingTextureMaterials.FindOrAdd(
+                                        DaytimeTextureId).AddUnique(ComponentMID);
+                                }
+                            }
+
+                            if (!NighttimeTextureId.IsEmpty())
+                            {
+                                if (TObjectPtr<UTexture2D>* ExistingNightTexture =
+                                    CreatedTextures.Find(NighttimeTextureId))
+                                {
+                                    if (IsValid(ExistingNightTexture->Get()))
+                                    {
+                                        ComponentMID->SetTextureParameterValue(
+                                            NightTextureParameterName,
+                                            ExistingNightTexture->Get());
+                                    }
+                                }
+                                else
+                                {
+                                    PendingNightTextureMaterials.FindOrAdd(
+                                        NighttimeTextureId).AddUnique(ComponentMID);
+                                }
                             }
 
                             ProcMesh->SetMaterial(
