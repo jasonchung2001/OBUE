@@ -1744,6 +1744,15 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 }
                 else if (
                     bIsEmissive &&
+                    bUseTextureAlpha &&
+                    IsValid(MaskedUnlitMaterialTemplate))
+                {
+                    // Emissive faces with texture alpha need both unlit shading
+                    // and the masked/dithered alpha test.
+                    ParentMaterial = MaskedUnlitMaterialTemplate.Get();
+                }
+                else if (
+                    bIsEmissive &&
                     !bHasMaterialAlpha &&
                     !bUseTextureAlpha &&
                     IsValid(UnlitMaterialTemplate))
@@ -1771,6 +1780,37 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 else
                 {
                     ParentMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
+                }
+
+                const TCHAR* SelectedMaterialTemplate =
+                    ParentMaterial == MaskedUnlitMaterialTemplate.Get() ? TEXT("MaskedUnlit") :
+                    ParentMaterial == UnlitMaterialTemplate.Get() ? TEXT("Unlit") :
+                    ParentMaterial == MaskedDitherMaterialTemplate.Get() ? TEXT("MaskedDither") :
+                    ParentMaterial == TranslucentMaterialTemplate.Get() ? TEXT("Translucent") :
+                    ParentMaterial == AdditiveMaterialTemplate.Get() ? TEXT("Additive") :
+                    ParentMaterial == TexturedMaterialTemplate.Get() ? TEXT("Textured") :
+                    TEXT("Default");
+
+                UE_LOG(
+                    LogTemp,
+                    Display,
+                    TEXT("[OpenBVE Material Selection] Mesh %d | Material %d | Emissive: %s | TextureAlpha: %s | MaterialAlpha: %s | Template: %s"),
+                    static_cast<int32>(MeshIdNumber),
+                    MaterialIndex,
+                    bIsEmissive ? TEXT("true") : TEXT("false"),
+                    bUseTextureAlpha ? TEXT("true") : TEXT("false"),
+                    bHasMaterialAlpha ? TEXT("true") : TEXT("false"),
+                    SelectedMaterialTemplate);
+
+                if (bIsEmissive && bUseTextureAlpha &&
+                    !IsValid(MaskedUnlitMaterialTemplate))
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[OpenBVE Materials] Emissive alpha material Mesh %d Material %d has no MaskedUnlitMaterialTemplate assigned; falling back to the regular masked template."),
+                        static_cast<int32>(MeshIdNumber),
+                        MaterialIndex);
                 }
 
                 const FIntPoint MaterialKey(CurrentMeshId, MaterialIndex);
