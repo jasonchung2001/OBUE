@@ -277,9 +277,15 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
     {
         FString TextureResponse;
 
-        while (IpcActor->DequeueTextureResponse(TextureResponse))
+        // Bound response ingestion as well as decode dispatch. This prevents a
+        // large IPC burst from monopolizing one game-thread frame.
+        constexpr int32 MaxTextureResponsesReceivedPerFrame = 8;
+        int32 TextureResponsesReceivedThisFrame = 0;
+        while (TextureResponsesReceivedThisFrame < MaxTextureResponsesReceivedPerFrame &&
+            IpcActor->DequeueTextureResponse(TextureResponse))
         {
             PendingTextureResponseQueue.Enqueue(MoveTemp(TextureResponse));
+            ++TextureResponsesReceivedThisFrame;
         }
 
         // Bound background work so a burst of responses cannot flood the thread pool.
