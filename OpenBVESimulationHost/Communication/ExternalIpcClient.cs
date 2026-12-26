@@ -550,10 +550,7 @@ namespace OpenBVEMigration.Communication
                         "OpenBVE disconnected unexpectedly.");
                 }
 
-                // Print the complete raw JSON received from OpenBVE.
-                Console.WriteLine("[IPC RAW RESPONSE]");
-                Console.WriteLine(responseJson);
-
+                
                 try
                 {
                     IpcResponse response =
