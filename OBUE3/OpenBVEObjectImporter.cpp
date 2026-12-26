@@ -593,40 +593,114 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             CachedRoot.IsValid() ? 1 : 0,
             SnapshotJson.Find(TEXT("\"isInterior\":true")));
     }
-    // Parse only when a new snapshot revision arrives.
+    // Parse each new snapshot revision off the game thread. The JSON tree is
+    // handed back to the game thread before any importer state or UObjects are touched.
     if (!CachedRoot.IsValid() || CachedRevision != CurrentRevision)
     {
-        const double JsonParseStartSeconds = FPlatformTime::Seconds();
-        TSharedPtr<FJsonObject> ParsedRoot;
-
-        const TSharedRef<TJsonReader<>> Reader =
-            TJsonReaderFactory<>::Create(SnapshotJson);
-
-        if (!FJsonSerializer::Deserialize(Reader, ParsedRoot) ||
-            !ParsedRoot.IsValid())
+        if (bSnapshotJsonParseInProgress)
         {
-            UE_LOG(
-                LogTemp,
-                Error,
-                TEXT("[OpenBVE Objects] Snapshot JSON could not be parsed."));
+            // The importer processes one active snapshot at a time. Avoid launching
+            // duplicate work while this revision is being deserialized.
             return;
         }
 
-        CachedRoot = MoveTemp(ParsedRoot);
-        CachedRevision = CurrentRevision;
-        const double JsonParseMs =
-            (FPlatformTime::Seconds() - JsonParseStartSeconds) * 1000.0;
+        bSnapshotJsonParseInProgress = true;
+        bPendingJsonParseIsTrain = bTrainSnapshot;
+        PendingJsonParseRevision = CurrentRevision;
 
-        UE_LOG(
-            LogTemp,
-            Display,
-            TEXT("[OpenBVE PERF] %s | JSON parse: %.1f ms | JSON: %d characters"),
-            bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
-            JsonParseMs,
-            SnapshotJson.Len());
+        const TWeakObjectPtr<AOpenBVEObjectImporter> WeakThis(this);
+        const FString JsonToParse = SnapshotJson;
+
+        Async(EAsyncExecution::ThreadPool,
+            [WeakThis, JsonToParse, bTrainSnapshot, CurrentRevision]()
+            {
+                const double JsonParseStartSeconds = FPlatformTime::Seconds();
+                TSharedPtr<FJsonObject> ParsedRoot;
+
+                const TSharedRef<TJsonReader<>> Reader =
+                    TJsonReaderFactory<>::Create(JsonToParse);
+
+                const bool bParseSucceeded =
+                    FJsonSerializer::Deserialize(Reader, ParsedRoot) &&
+                    ParsedRoot.IsValid();
+
+                const double JsonParseMs =
+                    (FPlatformTime::Seconds() - JsonParseStartSeconds) * 1000.0;
+
+                AsyncTask(ENamedThreads::GameThread,
+                    [WeakThis,
+                     ParsedRoot = MoveTemp(ParsedRoot),
+                     bParseSucceeded,
+                     bTrainSnapshot,
+                     CurrentRevision,
+                     JsonParseMs,
+                     JsonLength = JsonToParse.Len()]() mutable
+                    {
+                        if (!WeakThis.IsValid())
+                        {
+                            return;
+                        }
+
+                        AOpenBVEObjectImporter* Importer = WeakThis.Get();
+
+                        // Ignore a completion that no longer matches the active parse.
+                        if (!Importer->bSnapshotJsonParseInProgress ||
+                            Importer->bPendingJsonParseIsTrain != bTrainSnapshot ||
+                            Importer->PendingJsonParseRevision != CurrentRevision)
+                        {
+                            return;
+                        }
+
+                        Importer->bSnapshotJsonParseInProgress = false;
+                        Importer->bPendingJsonParseIsTrain = false;
+                        Importer->PendingJsonParseRevision = INDEX_NONE;
+
+                        if (!bParseSucceeded || !ParsedRoot.IsValid())
+                        {
+                            UE_LOG(
+                                LogTemp,
+                                Error,
+                                TEXT("[OpenBVE Objects] %s snapshot JSON could not be parsed (revision %d)."),
+                                bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+                                CurrentRevision);
+
+                            // Mark the bad revision as consumed so it is not retried every frame.
+                            if (bTrainSnapshot)
+                            {
+                                Importer->LastProcessedTrainSnapshotRevision = CurrentRevision;
+                            }
+                            else
+                            {
+                                Importer->LastProcessedSnapshotRevision = CurrentRevision;
+                            }
+                            return;
+                        }
+
+                        if (bTrainSnapshot)
+                        {
+                            Importer->CachedTrainRoot = MoveTemp(ParsedRoot);
+                            Importer->CachedTrainRevision = CurrentRevision;
+                        }
+                        else
+                        {
+                            Importer->CachedSceneryRoot = MoveTemp(ParsedRoot);
+                            Importer->CachedSceneryRevision = CurrentRevision;
+                        }
+
+                        UE_LOG(
+                            LogTemp,
+                            Display,
+                            TEXT("[OpenBVE PERF] %s | Background JSON parse: %.1f ms | JSON: %d characters"),
+                            bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+                            JsonParseMs,
+                            JsonLength);
+                    });
+            });
+
+        return;
     }
 
-    // Reuse the cached parsed JSON.
+    // Reuse the cached parsed JSON after its background parse has completed.
     TSharedPtr<FJsonObject> Root = CachedRoot;
     const double SnapshotPreparationStartSeconds = FPlatformTime::Seconds();
 
