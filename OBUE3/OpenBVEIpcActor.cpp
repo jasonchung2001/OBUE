@@ -167,11 +167,13 @@ public:
                 break;
             }
 
-            // Process queued texture requests.
-
+            // Process at most one queued texture request per worker cycle.
+            // Texture transfers are synchronous, so draining the entire queue
+            // here would prevent simulation-state polling for the duration of
+            // a potentially large preload batch.
             FString TextureRequest;
 
-            while (TextureRequestQueue.Dequeue(TextureRequest))
+            if (TextureRequestQueue.Dequeue(TextureRequest))
             {
                 FTCHARToUTF8 Converted(*TextureRequest);
 
@@ -182,6 +184,7 @@ public:
                     TEXT("[OpenBVE IPC DEBUG] Sending texture request to host: %s"),
                     *TextureRequest
                 );
+
                 if (SendRequest(
                     Converted.Get(),
                     TextureResponse))
@@ -191,11 +194,9 @@ public:
                     UE_LOG(
                         LogTemp,
                         Display,
-                        TEXT("[OpenBVE IPC] Texture response received (%d characters): %s"),
-                        TextureResponse.Len(),
-                        *TextureResponse.Left(500)
+                        TEXT("[OpenBVE IPC] Texture response received (%d characters)."),
+                        TextureResponse.Len()
                     );
-                    
                 }
                 else
                 {
@@ -216,8 +217,8 @@ public:
                 break;
             }
 
-
-            // Poll simulation state.
+            // Poll simulation state even while the texture preload queue
+            // still contains requests.
 
             FString StateResponse;
 
