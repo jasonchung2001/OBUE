@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Containers/Queue.h"
 #include "OpenBVEObjectImporter.generated.h"
 
 class AOpenBVEIpcActor;
@@ -55,10 +56,10 @@ public:
     TObjectPtr<UMaterialInterface> TexturedMaterialTemplate = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
-    TObjectPtr<UMaterialInterface> UnlitMaterialTemplate = nullptr;
+    TObjectPtr<UMaterialInterface> AdditiveMaterialTemplate = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
-    TObjectPtr<UMaterialInterface> AdditiveMaterialTemplate = nullptr;
+    TObjectPtr<UMaterialInterface> UnlitMaterialTemplate = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
     TObjectPtr<UMaterialInterface> TranslucentMaterialTemplate = nullptr;
@@ -84,10 +85,23 @@ private:
     bool bActiveSnapshotIsTrain = false;
     int32 ActiveSnapshotRevision = INDEX_NONE;
     FString ActiveSnapshotJson;
+
+    // Snapshot JSON is deserialized on a worker thread. Only the game-thread
+    // completion callback updates the parsed-root caches below.
+    bool bSnapshotJsonParseInProgress = false;
+    bool bPendingJsonParseIsTrain = false;
+    int32 PendingJsonParseRevision = INDEX_NONE;
+
     // Cached parsed snapshots, retained while textures are loading.
     TSharedPtr<FJsonObject> CachedSceneryRoot;
     TSharedPtr<FJsonObject> CachedTrainRoot;
     TMap<int32, TSharedPtr<FJsonObject>> CachedMeshDefinitions;
+
+    // Reuse required-texture discovery while a snapshot waits for texture decoding.
+    bool bPreparedTextureWaitCacheValid = false;
+    bool bPreparedTextureWaitIsTrain = false;
+    int32 PreparedTextureWaitRevision = INDEX_NONE;
+    TSet<FString> PreparedRequiredTextureIds;
 
     int32 CachedSceneryRevision = INDEX_NONE;
     int32 CachedTrainRevision = INDEX_NONE;
@@ -113,7 +127,22 @@ private:
         int32 CurrentFrame = 0;
         int32 TotalFrames = 1;
         double FrameInterval = 0.0;
+        int32 TransparentPixelCount = 0;
+        int32 SemiTransparentPixelCount = 0;
+        int32 OpaquePixelCount = 0;
+        bool bNeedsFallback = false;
+        bool bDecodeFailed = false;
     };
+
+    using FOpenBVETextureDecodeResult = TPair<FString, FOpenBVETexturePixels>;
+    using FOpenBVETextureDecodeQueue = TQueue<
+        TSharedPtr<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe>, EQueueMode::Mpsc>;
+
+    // Response backlog and decode state are owned by the game thread.
+    TQueue<FString, EQueueMode::Spsc> PendingTextureResponseQueue;
+    TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> CompletedTextureDecodeQueue;
+    TSet<FString> PendingTextureDecodeIds;
+    int32 ActiveTextureDecodeJobs = 0;
 
     TMap<FString, FOpenBVETexturePixels> DecodedTextures;
 

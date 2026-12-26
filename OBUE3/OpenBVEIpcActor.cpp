@@ -167,33 +167,29 @@ public:
                 break;
             }
 
-            // Process at most one queued texture request per worker cycle.
-            // Texture transfers are synchronous, so draining the entire queue
-            // here would prevent simulation-state polling for the duration of
-            // a potentially large preload batch.
+            // Transfer a small bounded batch of textures before polling simulation
+            // state. This amortizes loop overhead without allowing a large preload
+            // queue to starve camera/train-state updates.
+            constexpr int32 MaxTextureRequestsPerCycle = 2;
+            int32 TextureRequestsThisCycle = 0;
             FString TextureRequest;
 
-            if (TextureRequestQueue.Dequeue(TextureRequest))
+            while (TextureRequestsThisCycle < MaxTextureRequestsPerCycle &&
+                TextureRequestQueue.Dequeue(TextureRequest))
             {
                 FTCHARToUTF8 Converted(*TextureRequest);
 
                 FString TextureResponse;
-                UE_LOG(
-                    LogTemp,
-                    Warning,
-                    TEXT("[OpenBVE IPC DEBUG] Sending texture request to host: %s"),
-                    *TextureRequest
-                );
-
                 if (SendRequest(
                     Converted.Get(),
                     TextureResponse))
                 {
                     TextureResponseQueue.Enqueue(TextureResponse);
+                    ++TextureRequestsThisCycle;
 
                     UE_LOG(
                         LogTemp,
-                        Display,
+                        Verbose,
                         TEXT("[OpenBVE IPC] Texture response received (%d characters)."),
                         TextureResponse.Len()
                     );
@@ -236,12 +232,13 @@ public:
             }
 
             ResponseQueue.Enqueue(StateResponse);
-            // Request the player's train-object snapshot every 0.1 seconds.
-            // Static scenery is loaded once after connecting; it is not polled
-            // continuously because its snapshot is large and normally unchanged.
+            // Request the player's train-object snapshot at most once per second.
+            // The request is synchronous and can be expensive, so measure the
+            // interval from completion to avoid immediately issuing another
+            // snapshot after a slow response. Static scenery is loaded only once.
             const double CurrentTime = FPlatformTime::Seconds();
 
-            if (CurrentTime - LastSnapshotRequestTime >= 0.1)
+            if (CurrentTime - LastSnapshotRequestTime >= 1.0)
             {
                 FString TrainSnapshotResponse;
 
@@ -267,13 +264,19 @@ public:
                     );
                 }
 
-                LastSnapshotRequestTime = CurrentTime;
+                LastSnapshotRequestTime = FPlatformTime::Seconds();
             }
 
-            // Keep the worker responsive between IPC requests.
-            for (int32 i = 0; i < 5 && !bStopRequested; i++)
+            // Keep the original 20 Hz idle state-poll cadence. During a full
+            // texture batch, shorten the pause so the next batch can start sooner.
+            if (!bStopRequested)
             {
-                FPlatformProcess::Sleep(0.01f);
+                const float SleepSeconds =
+                    TextureRequestsThisCycle == MaxTextureRequestsPerCycle
+                    ? 0.01f
+                    : 0.05f;
+
+                FPlatformProcess::Sleep(SleepSeconds);
             }
         }
 

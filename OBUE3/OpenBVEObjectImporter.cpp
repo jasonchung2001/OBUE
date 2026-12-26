@@ -16,6 +16,7 @@
 #include "Modules/ModuleManager.h"
 #include "Misc/Paths.h"
 #include "HAL/PlatformTime.h"
+#include "Async/Async.h"
 
 namespace
 {
@@ -150,6 +151,7 @@ namespace
     }
 
     static bool LoadImageFileAsRGBA(
+        IImageWrapperModule& ImageWrapperModule,
         const FString& FilePath,
         TArray<uint8>& OutPixels,
         int32& OutWidth,
@@ -161,10 +163,6 @@ namespace
         {
             return false;
         }
-
-        IImageWrapperModule& ImageWrapperModule =
-            FModuleManager::LoadModuleChecked<IImageWrapperModule>(
-                TEXT("ImageWrapper"));
 
         const EImageFormat ImageFormat =
             ImageWrapperModule.DetectImageFormat(
@@ -225,6 +223,7 @@ namespace
 AOpenBVEObjectImporter::AOpenBVEObjectImporter()
 {
     PrimaryActorTick.bCanEverTick = true;
+    CompletedTextureDecodeQueue = MakeShared<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe>();
 
     USceneComponent* SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
     SetRootComponent(SceneRoot);
@@ -278,7 +277,21 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
     {
         FString TextureResponse;
 
-        while (IpcActor->DequeueTextureResponse(TextureResponse))
+        // Bound response ingestion as well as decode dispatch. This prevents a
+        // large IPC burst from monopolizing one game-thread frame.
+        constexpr int32 MaxTextureResponsesReceivedPerFrame = 8;
+        int32 TextureResponsesReceivedThisFrame = 0;
+        while (TextureResponsesReceivedThisFrame < MaxTextureResponsesReceivedPerFrame &&
+            IpcActor->DequeueTextureResponse(TextureResponse))
+        {
+            PendingTextureResponseQueue.Enqueue(MoveTemp(TextureResponse));
+            ++TextureResponsesReceivedThisFrame;
+        }
+
+        // Bound background work so a burst of responses cannot flood the thread pool.
+        constexpr int32 MaxConcurrentTextureDecodeJobs = 4;
+        while (ActiveTextureDecodeJobs < MaxConcurrentTextureDecodeJobs &&
+            PendingTextureResponseQueue.Dequeue(TextureResponse))
         {
             const double SingleTextureStartSeconds = FPlatformTime::Seconds();
             const bool bTextureProcessed = ParseTextureResponse(TextureResponse);
@@ -296,6 +309,74 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                     TextureResponse.Len(),
                     bTextureProcessed ? 1 : 0);
             }
+        }
+    }
+
+    // Consume completed CPU decode jobs on the game thread. Limit texture creation
+    // to one per frame for now; a configurable time/byte upload budget follows later.
+    int32 TextureUploadsProcessed = 0;
+    constexpr int32 MaxTextureUploadsPerFrame = 1;
+
+    if (CompletedTextureDecodeQueue.IsValid())
+    {
+        TSharedPtr<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe> Completed;
+        while (TextureUploadsProcessed < MaxTextureUploadsPerFrame &&
+            CompletedTextureDecodeQueue->Dequeue(Completed))
+        {
+            if (!Completed.IsValid())
+            {
+                continue;
+            }
+
+            --ActiveTextureDecodeJobs;
+            const FString& TextureId = Completed->Key;
+            FOpenBVETexturePixels& Prepared = Completed->Value;
+            PendingTextureDecodeIds.Remove(TextureId);
+
+            if (Prepared.bNeedsFallback)
+            {
+                if (!FallbackTextureRequestedIds.Contains(TextureId))
+                {
+                    FallbackTextureRequestedIds.Add(TextureId);
+                    if (IsValid(IpcActor))
+                    {
+                        IpcActor->RequestTexture(TextureId, true);
+                        UE_LOG(
+                            LogTemp,
+                            Warning,
+                            TEXT("[OpenBVE Textures] Direct loading failed; requested Base64 fallback: %s"),
+                            *TextureId);
+                    }
+                }
+                continue;
+            }
+
+            if (Prepared.bDecodeFailed)
+            {
+                UE_LOG(
+                    LogTemp,
+                    Error,
+                    TEXT("[OpenBVE Textures] Image decode failed: %s"),
+                    *TextureId);
+                continue;
+            }
+
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE Texture Alpha] %s | Opaque: %d | Transparent: %d | Semi-transparent: %d"),
+                *TextureId,
+                Prepared.OpaquePixelCount,
+                Prepared.TransparentPixelCount,
+                Prepared.SemiTransparentPixelCount);
+
+            DecodedTextures.Add(TextureId, MoveTemp(Prepared));
+            if (const FOpenBVETexturePixels* StoredPixels = DecodedTextures.Find(TextureId))
+            {
+                CreateTextureFromPixels(TextureId, *StoredPixels);
+            }
+
+            ++TextureUploadsProcessed;
         }
     }
 
@@ -440,6 +521,8 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
     ImportedInstanceCount = 0;
     ImportedMeshCount = 0;
     bHasImportedSnapshot = false;
+    bPreparedTextureWaitCacheValid = false;
+    PreparedRequiredTextureIds.Reset();
 
     LastProcessedSnapshotRevision = INDEX_NONE;
     LastProcessedTrainSnapshotRevision = INDEX_NONE;
@@ -512,40 +595,114 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             CachedRoot.IsValid() ? 1 : 0,
             SnapshotJson.Find(TEXT("\"isInterior\":true")));
     }
-    // Parse only when a new snapshot revision arrives.
+    // Parse each new snapshot revision off the game thread. The JSON tree is
+    // handed back to the game thread before any importer state or UObjects are touched.
     if (!CachedRoot.IsValid() || CachedRevision != CurrentRevision)
     {
-        const double JsonParseStartSeconds = FPlatformTime::Seconds();
-        TSharedPtr<FJsonObject> ParsedRoot;
-
-        const TSharedRef<TJsonReader<>> Reader =
-            TJsonReaderFactory<>::Create(SnapshotJson);
-
-        if (!FJsonSerializer::Deserialize(Reader, ParsedRoot) ||
-            !ParsedRoot.IsValid())
+        if (bSnapshotJsonParseInProgress)
         {
-            UE_LOG(
-                LogTemp,
-                Error,
-                TEXT("[OpenBVE Objects] Snapshot JSON could not be parsed."));
+            // The importer processes one active snapshot at a time. Avoid launching
+            // duplicate work while this revision is being deserialized.
             return;
         }
 
-        CachedRoot = MoveTemp(ParsedRoot);
-        CachedRevision = CurrentRevision;
-        const double JsonParseMs =
-            (FPlatformTime::Seconds() - JsonParseStartSeconds) * 1000.0;
+        bSnapshotJsonParseInProgress = true;
+        bPendingJsonParseIsTrain = bTrainSnapshot;
+        PendingJsonParseRevision = CurrentRevision;
 
-        UE_LOG(
-            LogTemp,
-            Display,
-            TEXT("[OpenBVE PERF] %s | JSON parse: %.1f ms | JSON: %d characters"),
-            bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
-            JsonParseMs,
-            SnapshotJson.Len());
+        const TWeakObjectPtr<AOpenBVEObjectImporter> WeakThis(this);
+        const FString JsonToParse = SnapshotJson;
+
+        Async(EAsyncExecution::ThreadPool,
+            [WeakThis, JsonToParse, bTrainSnapshot, CurrentRevision]()
+            {
+                const double JsonParseStartSeconds = FPlatformTime::Seconds();
+                TSharedPtr<FJsonObject> ParsedRoot;
+
+                const TSharedRef<TJsonReader<>> Reader =
+                    TJsonReaderFactory<>::Create(JsonToParse);
+
+                const bool bParseSucceeded =
+                    FJsonSerializer::Deserialize(Reader, ParsedRoot) &&
+                    ParsedRoot.IsValid();
+
+                const double JsonParseMs =
+                    (FPlatformTime::Seconds() - JsonParseStartSeconds) * 1000.0;
+
+                AsyncTask(ENamedThreads::GameThread,
+                    [WeakThis,
+                     ParsedRoot = MoveTemp(ParsedRoot),
+                     bParseSucceeded,
+                     bTrainSnapshot,
+                     CurrentRevision,
+                     JsonParseMs,
+                     JsonLength = JsonToParse.Len()]() mutable
+                    {
+                        if (!WeakThis.IsValid())
+                        {
+                            return;
+                        }
+
+                        AOpenBVEObjectImporter* Importer = WeakThis.Get();
+
+                        // Ignore a completion that no longer matches the active parse.
+                        if (!Importer->bSnapshotJsonParseInProgress ||
+                            Importer->bPendingJsonParseIsTrain != bTrainSnapshot ||
+                            Importer->PendingJsonParseRevision != CurrentRevision)
+                        {
+                            return;
+                        }
+
+                        Importer->bSnapshotJsonParseInProgress = false;
+                        Importer->bPendingJsonParseIsTrain = false;
+                        Importer->PendingJsonParseRevision = INDEX_NONE;
+
+                        if (!bParseSucceeded || !ParsedRoot.IsValid())
+                        {
+                            UE_LOG(
+                                LogTemp,
+                                Error,
+                                TEXT("[OpenBVE Objects] %s snapshot JSON could not be parsed (revision %d)."),
+                                bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+                                CurrentRevision);
+
+                            // Mark the bad revision as consumed so it is not retried every frame.
+                            if (bTrainSnapshot)
+                            {
+                                Importer->LastProcessedTrainSnapshotRevision = CurrentRevision;
+                            }
+                            else
+                            {
+                                Importer->LastProcessedSnapshotRevision = CurrentRevision;
+                            }
+                            return;
+                        }
+
+                        if (bTrainSnapshot)
+                        {
+                            Importer->CachedTrainRoot = MoveTemp(ParsedRoot);
+                            Importer->CachedTrainRevision = CurrentRevision;
+                        }
+                        else
+                        {
+                            Importer->CachedSceneryRoot = MoveTemp(ParsedRoot);
+                            Importer->CachedSceneryRevision = CurrentRevision;
+                        }
+
+                        UE_LOG(
+                            LogTemp,
+                            Display,
+                            TEXT("[OpenBVE PERF] %s | Background JSON parse: %.1f ms | JSON: %d characters"),
+                            bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+                            JsonParseMs,
+                            JsonLength);
+                    });
+            });
+
+        return;
     }
 
-    // Reuse the cached parsed JSON.
+    // Reuse the cached parsed JSON after its background parse has completed.
     TSharedPtr<FJsonObject> Root = CachedRoot;
     const double SnapshotPreparationStartSeconds = FPlatformTime::Seconds();
 
@@ -576,6 +733,50 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
     const TArray<TSharedPtr<FJsonValue>>* InstanceArray =
         GetArrayField(Snapshot, TEXT("instances"));
+
+    if (!MeshArray || !InstanceArray)
+    {
+        UE_LOG(LogTemp, Error,
+            TEXT("[OpenBVE Objects] Snapshot is missing meshDefinitions/meshes or instances."));
+        return;
+    }
+
+    // While waiting for this revision's textures, avoid rebuilding mesh maps,
+    // rescanning instances, and repeating diagnostic traversals every frame.
+    if (bPreparedTextureWaitCacheValid &&
+        bPreparedTextureWaitIsTrain == bTrainSnapshot &&
+        PreparedTextureWaitRevision == CurrentRevision)
+    {
+        int32 MissingCachedTextureCount = 0;
+        for (const FString& TextureId : PreparedRequiredTextureIds)
+        {
+            if (!DecodedTextures.Contains(TextureId))
+            {
+                ++MissingCachedTextureCount;
+            }
+        }
+
+        if (MissingCachedTextureCount > 0)
+        {
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE Textures] Waiting for %d cached current-snapshot textures."),
+                MissingCachedTextureCount);
+            return;
+        }
+
+        // All required textures are ready. Fall through to the normal import path.
+        bPreparedTextureWaitCacheValid = false;
+        PreparedRequiredTextureIds.Reset();
+    }
+    else if (bPreparedTextureWaitCacheValid)
+    {
+        // A different snapshot revision became active before the previous
+        // wait completed. Discard the old revision's required-texture set.
+        bPreparedTextureWaitCacheValid = false;
+        PreparedRequiredTextureIds.Reset();
+    }
 
     UE_LOG(
         LogTemp,
@@ -702,13 +903,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             FirstInteriorMeshId
         );
     }
-    if (!MeshArray || !InstanceArray)
-    {
-        UE_LOG(LogTemp, Error,
-            TEXT("[OpenBVE Objects] Snapshot is missing meshDefinitions/meshes or instances."));
-        return;
-    }
-
     TMap<int32, TSharedPtr<FJsonObject>> MeshesById =
         CachedMeshDefinitions;
 
@@ -904,10 +1098,17 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
     if (MissingRequiredTextureCount > 0)
     {
+        // Cache the required set for this exact snapshot. The next Tick can
+        // check readiness without repeating the expensive discovery scans.
+        bPreparedTextureWaitCacheValid = true;
+        bPreparedTextureWaitIsTrain = bTrainSnapshot;
+        PreparedTextureWaitRevision = CurrentRevision;
+        PreparedRequiredTextureIds = MoveTemp(RequiredTextureIds);
+
         UE_LOG(
             LogTemp,
             Display,
-            TEXT("[OpenBVE Textures] Waiting for %d current-snapshot textures; other preloads continue."),
+            TEXT("[OpenBVE Textures] Waiting for %d current-snapshot textures; cached the required set."),
             MissingRequiredTextureCount);
 
         return;
@@ -941,6 +1142,15 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     int32 DebugInvalidInstance = 0;
     int32 DebugExistingComponent = 0;
     int32 DebugCreatedComponent = 0;
+
+    // Break the initial snapshot build cost into measurable game-thread stages.
+    double MeshGeometryConversionSeconds = 0.0;
+    double ComponentCreationSeconds = 0.0;
+    double MeshSectionCreationSeconds = 0.0;
+    double MaterialSetupSeconds = 0.0;
+    int32 NewProceduralComponents = 0;
+    int32 CreatedMeshSections = 0;
+    int32 MaterialSectionsProcessed = 0;
 
     for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
     {
@@ -1204,6 +1414,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         if (!CachedSections)
         {
+            const double GeometryConversionStartSeconds = FPlatformTime::Seconds();
             TArray<TArray<double>> SourceVertices;
 
             const TArray<TSharedPtr<FJsonValue>>* VertexArray =
@@ -1379,11 +1590,14 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             CachedSections = &SnapshotSectionCache.Add(
                 CurrentMeshId,
                 MoveTemp(Sections));
-}
 
-TMap<int32, FOpenBVESectionBuildData>& Sections =
-*CachedSections;
+            MeshGeometryConversionSeconds +=
+                FPlatformTime::Seconds() - GeometryConversionStartSeconds;
+        }
 
+        TMap<int32, FOpenBVESectionBuildData>& Sections = *CachedSections;
+
+        const double ComponentCreationStartSeconds = FPlatformTime::Seconds();
         UProceduralMeshComponent* ProcMesh = NewObject<UProceduralMeshComponent>(
             this,
             UProceduralMeshComponent::StaticClass(),
@@ -1400,6 +1614,9 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
         ProcMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         ProcMesh->bUseAsyncCooking = false;
         ProcMesh->RegisterComponent();
+        ComponentCreationSeconds +=
+            FPlatformTime::Seconds() - ComponentCreationStartSeconds;
+        ++NewProceduralComponents;
 
         TArray<int32> SortedMaterialIndices;
         Sections.GetKeys(SortedMaterialIndices);
@@ -1413,6 +1630,7 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 continue;
             }
 
+            const double MeshSectionStartSeconds = FPlatformTime::Seconds();
             ProcMesh->CreateMeshSection(
                 MaterialIndex,
                 Section.Vertices,
@@ -1422,7 +1640,11 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 Section.Colors,
                 Section.Tangents,
                 false);
+            MeshSectionCreationSeconds +=
+                FPlatformTime::Seconds() - MeshSectionStartSeconds;
+            ++CreatedMeshSections;
 
+            const double MaterialSetupStartSeconds = FPlatformTime::Seconds();
             const TArray<TSharedPtr<FJsonValue>>* Materials =
                 GetArrayField(Mesh, TEXT("materials"));
             if (Materials && Materials->IsValidIndex(MaterialIndex) &&
@@ -1487,6 +1709,7 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                     TexturePixels->bHasTransparency;
 
                 UMaterialInterface* ParentMaterial = nullptr;
+
 
                 if (bIsAdditive && IsValid(AdditiveMaterialTemplate))
                 {
@@ -1576,6 +1799,7 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                     }
                    
 
+
                     FLinearColor EmissiveColor = FLinearColor::Black;
 
                     if (bIsEmissive &&
@@ -1654,29 +1878,90 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 {
                     if (bTrainSnapshot)
                     {
+                        // A dynamic material instance cannot be the parent of
+                        // another dynamic material instance. Create the per-component
+                        // instance from the original base material instead.
                         UMaterialInstanceDynamic* ComponentMID =
-                            UMaterialInstanceDynamic::Create(MID, ProcMesh);
+                            UMaterialInstanceDynamic::Create(ParentMaterial, ProcMesh);
 
                         if (ComponentMID)
                         {
+                            // Copy the material parameters configured on the cached MID.
+                            ComponentMID->SetVectorParameterValue(TEXT("BaseColor"), Color);
+                            ComponentMID->SetVectorParameterValue(TEXT("Color"), Color);
+                            ComponentMID->SetScalarParameterValue(TEXT("Opacity"), Color.A);
+                            ComponentMID->SetScalarParameterValue(
+                                TEXT("UseTextureAlpha"),
+                                bUseTextureAlpha ? 1.0f : 0.0f);
                             ComponentMID->SetScalarParameterValue(
                                 TEXT("OpenBVENightBlend"),
                                 NightBlend);
 
-                            // Register the child MID for pending daytime texture updates.
-                            if (!DaytimeTextureId.IsEmpty() &&
-                                !CreatedTextures.Contains(DaytimeTextureId))
+                            // Preserve the OpenBVE emissive material flag and color.
+                            TArray<double> ComponentEmissiveValues;
+                            const bool bHasComponentEmissiveColor =
+                                ReadNumberArray(
+                                    MaterialObject,
+                                    TEXT("emissiveColor"),
+                                    ComponentEmissiveValues);
+
+                            const bool bComponentIsEmissive =
+                                (static_cast<int32>(FlagsValue) & 1) != 0;
+
+                            FLinearColor ComponentEmissiveColor = FLinearColor::Black;
+                            if (bComponentIsEmissive &&
+                                bHasComponentEmissiveColor &&
+                                ComponentEmissiveValues.Num() >= 3)
                             {
-                                PendingTextureMaterials.FindOrAdd(
-                                    DaytimeTextureId).AddUnique(ComponentMID);
+                                ComponentEmissiveColor = FLinearColor(
+                                    ComponentEmissiveValues[0] / 255.0,
+                                    ComponentEmissiveValues[1] / 255.0,
+                                    ComponentEmissiveValues[2] / 255.0,
+                                    1.0);
                             }
 
-                            // Register the child MID for pending nighttime texture updates.
-                            if (!NighttimeTextureId.IsEmpty() &&
-                                !CreatedTextures.Contains(NighttimeTextureId))
+                            ComponentMID->SetVectorParameterValue(
+                                TEXT("EmissiveColor"),
+                                ComponentEmissiveColor);
+
+                            // Apply textures that are already available, or register
+                            // this component MID for the asynchronous texture arrival.
+                            if (!DaytimeTextureId.IsEmpty())
                             {
-                                PendingNightTextureMaterials.FindOrAdd(
-                                    NighttimeTextureId).AddUnique(ComponentMID);
+                                if (TObjectPtr<UTexture2D>* ExistingTexture =
+                                    CreatedTextures.Find(DaytimeTextureId))
+                                {
+                                    if (IsValid(ExistingTexture->Get()))
+                                    {
+                                        ComponentMID->SetTextureParameterValue(
+                                            TextureParameterName,
+                                            ExistingTexture->Get());
+                                    }
+                                }
+                                else
+                                {
+                                    PendingTextureMaterials.FindOrAdd(
+                                        DaytimeTextureId).AddUnique(ComponentMID);
+                                }
+                            }
+
+                            if (!NighttimeTextureId.IsEmpty())
+                            {
+                                if (TObjectPtr<UTexture2D>* ExistingNightTexture =
+                                    CreatedTextures.Find(NighttimeTextureId))
+                                {
+                                    if (IsValid(ExistingNightTexture->Get()))
+                                    {
+                                        ComponentMID->SetTextureParameterValue(
+                                            NightTextureParameterName,
+                                            ExistingNightTexture->Get());
+                                    }
+                                }
+                                else
+                                {
+                                    PendingNightTextureMaterials.FindOrAdd(
+                                        NighttimeTextureId).AddUnique(ComponentMID);
+                                }
                             }
 
                             ProcMesh->SetMaterial(
@@ -1694,6 +1979,10 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                     }
                 }
             }
+
+            MaterialSetupSeconds +=
+                FPlatformTime::Seconds() - MaterialSetupStartSeconds;
+            ++MaterialSectionsProcessed;
         }
         TArray<double> ModelMatrixValues;
 
@@ -1958,6 +2247,19 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
         SnapshotBuildMs,
         ImportedInstanceCount,
         ImportedMeshCount);
+
+    UE_LOG(
+        LogTemp,
+        Display,
+        TEXT("[OpenBVE PERF] %s BUILD STAGES | Geometry conversion: %.2f ms | Component create/register: %.2f ms (%d) | Mesh sections: %.2f ms (%d) | Material processing: %.2f ms (%d sections)"),
+        bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+        MeshGeometryConversionSeconds * 1000.0,
+        ComponentCreationSeconds * 1000.0,
+        NewProceduralComponents,
+        MeshSectionCreationSeconds * 1000.0,
+        CreatedMeshSections,
+        MaterialSetupSeconds * 1000.0,
+        MaterialSectionsProcessed);
     // Release the parsed JSON after the snapshot has been imported.
     CachedRoot.Reset();
     CachedRevision = INDEX_NONE;
@@ -2111,151 +2413,120 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
             return false;
         }
 
-        TArray<uint8> DecodedPixels;
-        bool bLoadedDirectly = false;
-
-        if (!TexturePath.IsEmpty())
+        // Ignore duplicate responses while this texture is being decoded or is already ready.
+        if (DecodedTextures.Contains(TextureId) ||
+            CreatedTextures.Contains(TextureId) ||
+            PendingTextureDecodeIds.Contains(TextureId))
         {
-            int32 DirectWidth = 0;
-            int32 DirectHeight = 0;
-            TArray<uint8> DirectPixels;
-
-            bLoadedDirectly = LoadImageFileAsRGBA(
-                TexturePath,
-                DirectPixels,
-                DirectWidth,
-                DirectHeight
-            );
-
-            if (bLoadedDirectly &&
-                DirectWidth == Width &&
-                DirectHeight == Height &&
-                DirectPixels.Num() == ExpectedBytes)
-            {
-                DecodedPixels = MoveTemp(DirectPixels);
-            }
-            else
-            {
-                bLoadedDirectly = false;
-            }
+            return true;
         }
 
-        if (!bLoadedDirectly)
-        {
-            // Request Base64 pixels if direct file loading failed.
-            if (PixelsBase64.IsEmpty())
+        PendingTextureDecodeIds.Add(TextureId);
+
+        FOpenBVETexturePixels TextureMetadata;
+        TextureMetadata.Width = Width;
+        TextureMetadata.Height = Height;
+        TextureMetadata.TexturePath = TexturePath;
+        TextureMetadata.CurrentFrame = static_cast<int32>(CurrentFrameNumber);
+        TextureMetadata.TotalFrames = FMath::Max(1, static_cast<int32>(TotalFramesNumber));
+        TextureMetadata.FrameInterval = FrameIntervalNumber;
+
+        // Load the module on the game thread. The module remains loaded while the
+        // worker uses its image-wrapper factory; no UObject is accessed by the worker.
+        IImageWrapperModule* ImageWrapperModule =
+            &FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
+
+        TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> ResultQueue =
+            CompletedTextureDecodeQueue;
+
+        ++ActiveTextureDecodeJobs;
+
+        Async(EAsyncExecution::ThreadPool,
+            [TextureId,
+             TexturePath,
+             PixelsBase64,
+             ExpectedBytes,
+             TextureMetadata = MoveTemp(TextureMetadata),
+             ImageWrapperModule,
+             ResultQueue]() mutable
             {
-                if (!FallbackTextureRequestedIds.Contains(TextureId))
+                FOpenBVETexturePixels Prepared = MoveTemp(TextureMetadata);
+                TArray<uint8> DecodedPixels;
+                bool bLoadedDirectly = false;
+
+                if (!TexturePath.IsEmpty())
                 {
-                    FallbackTextureRequestedIds.Add(TextureId);
+                    int32 DirectWidth = 0;
+                    int32 DirectHeight = 0;
+                    TArray<uint8> DirectPixels;
 
-                    if (IsValid(IpcActor))
+                    bLoadedDirectly = LoadImageFileAsRGBA(
+                        *ImageWrapperModule,
+                        TexturePath,
+                        DirectPixels,
+                        DirectWidth,
+                        DirectHeight);
+
+                    if (bLoadedDirectly &&
+                        DirectWidth == Prepared.Width &&
+                        DirectHeight == Prepared.Height &&
+                        DirectPixels.Num() == ExpectedBytes)
                     {
-                        IpcActor->RequestTexture(TextureId, true);
-
-                        UE_LOG(
-                            LogTemp,
-                            Warning,
-                            TEXT("[OpenBVE Textures] Direct loading failed; requested Base64 fallback: %s"),
-                            *TextureId
-                        );
+                        DecodedPixels = MoveTemp(DirectPixels);
+                    }
+                    else
+                    {
+                        bLoadedDirectly = false;
                     }
                 }
 
-                return false;
-            }
+                if (!bLoadedDirectly)
+                {
+                    if (PixelsBase64.IsEmpty())
+                    {
+                        Prepared.bNeedsFallback = true;
+                    }
+                    else if (!FBase64::Decode(PixelsBase64, DecodedPixels) ||
+                        DecodedPixels.Num() != ExpectedBytes)
+                    {
+                        Prepared.bDecodeFailed = true;
+                    }
+                }
 
-            if (!FBase64::Decode(PixelsBase64, DecodedPixels))
-            {
-                UE_LOG(
-                    LogTemp,
-                    Error,
-                    TEXT("[OpenBVE Textures] Base64 fallback decoding failed: %s"),
-                    *TextureId
-                );
+                if (!Prepared.bNeedsFallback && !Prepared.bDecodeFailed)
+                {
+                    for (int32 PixelIndex = 0;
+                        PixelIndex + 3 < DecodedPixels.Num();
+                        PixelIndex += 4)
+                    {
+                        const uint8 Alpha = DecodedPixels[PixelIndex + 3];
 
-                return false;
-            }
-        }
+                        if (Alpha == 0)
+                        {
+                            ++Prepared.TransparentPixelCount;
+                        }
+                        else if (Alpha < 255)
+                        {
+                            ++Prepared.SemiTransparentPixelCount;
+                        }
+                        else
+                        {
+                            ++Prepared.OpaquePixelCount;
+                        }
+                    }
 
-        
+                    Prepared.bHasTransparency =
+                        Prepared.TransparentPixelCount > 0 ||
+                        Prepared.SemiTransparentPixelCount > 0;
+                    Prepared.RGBA = MoveTemp(DecodedPixels);
+                }
 
-        FOpenBVETexturePixels TextureData;
-
-        TextureData.Width = Width;
-        TextureData.Height = Height;
-        TextureData.TexturePath = TexturePath;
-        int32 TransparentPixelCount = 0;
-        int32 SemiTransparentPixelCount = 0;
-        int32 OpaquePixelCount = 0;
-
-        for (int32 PixelIndex = 0;
-            PixelIndex < DecodedPixels.Num();
-            PixelIndex += 4)
-        {
-            const uint8 Alpha = DecodedPixels[PixelIndex + 3];
-
-            if (Alpha == 0)
-            {
-                ++TransparentPixelCount;
-            }
-            else if (Alpha < 255)
-            {
-                ++SemiTransparentPixelCount;
-            }
-            else
-            {
-                ++OpaquePixelCount;
-            }
-        }
-
-        UE_LOG(
-            LogTemp,
-            Display,
-            TEXT(
-                "[OpenBVE Texture Alpha] %s | "
-                "Opaque: %d | Transparent: %d | Semi-transparent: %d"
-            ),
-            *TextureId,
-            OpaquePixelCount,
-            TransparentPixelCount,
-            SemiTransparentPixelCount
-        );
-        TextureData.bHasTransparency =
-            TransparentPixelCount > 0 ||
-            SemiTransparentPixelCount > 0;
-        TextureData.RGBA = MoveTemp(DecodedPixels);
-
-        TextureData.CurrentFrame =
-            static_cast<int32>(CurrentFrameNumber);
-
-        TextureData.TotalFrames =
-            FMath::Max(1, static_cast<int32>(TotalFramesNumber));
-
-        TextureData.FrameInterval = FrameIntervalNumber;
-
-        DecodedTextures.Add(TextureId, MoveTemp(TextureData));
-
-        const FOpenBVETexturePixels* StoredPixels =
-            DecodedTextures.Find(TextureId);
-
-        if (StoredPixels)
-        {
-            CreateTextureFromPixels(TextureId, *StoredPixels);
-        }
-
-        UE_LOG(
-            LogTemp,
-            Display,
-            TEXT(
-                "[OpenBVE Textures] Decoded %s: "
-                "%dx%d, %d RGBA bytes."
-            ),
-            *TextureId,
-            Width,
-            Height,
-            static_cast<int32>(ExpectedBytes)
-        );
+                TSharedPtr<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe> Result =
+                    MakeShared<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe>(
+                        TextureId,
+                        MoveTemp(Prepared));
+                ResultQueue->Enqueue(Result);
+            });
 
         return true;
     }
@@ -2298,6 +2569,8 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 return Existing->Get();
             }
         }
+
+        const double TextureCreateStartSeconds = FPlatformTime::Seconds();
 
         // Create a transient Unreal texture.
         UTexture2D* NewTexture = UTexture2D::CreateTransient(
@@ -2363,8 +2636,31 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
 
         Mip.BulkData.Unlock();
 
-        // Upload the pixel data to the GPU.
+        const double TextureCpuSetupMs =
+            (FPlatformTime::Seconds() - TextureCreateStartSeconds) * 1000.0;
+
+        // Submit the pixel data for GPU upload.
+        const double TextureUpdateStartSeconds = FPlatformTime::Seconds();
         NewTexture->UpdateResource();
+        const double TextureUpdateSubmitMs =
+            (FPlatformTime::Seconds() - TextureUpdateStartSeconds) * 1000.0;
+        const double TextureCreateTotalMs =
+            (FPlatformTime::Seconds() - TextureCreateStartSeconds) * 1000.0;
+
+        if (TextureCreateTotalMs >= 2.0)
+        {
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE PERF] TEXTURE_CREATE | %s | %dx%d | %.2f MiB | CPU setup: %.2f ms | UpdateResource submit: %.2f ms | Total: %.2f ms"),
+                *TextureId,
+                Pixels.Width,
+                Pixels.Height,
+                static_cast<double>(ExpectedBytes) / (1024.0 * 1024.0),
+                TextureCpuSetupMs,
+                TextureUpdateSubmitMs,
+                TextureCreateTotalMs);
+        }
 
         CreatedTextures.Add(TextureId, NewTexture);
 
