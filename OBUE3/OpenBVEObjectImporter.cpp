@@ -1143,6 +1143,15 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     int32 DebugExistingComponent = 0;
     int32 DebugCreatedComponent = 0;
 
+    // Break the initial snapshot build cost into measurable game-thread stages.
+    double MeshGeometryConversionSeconds = 0.0;
+    double ComponentCreationSeconds = 0.0;
+    double MeshSectionCreationSeconds = 0.0;
+    double MaterialSetupSeconds = 0.0;
+    int32 NewProceduralComponents = 0;
+    int32 CreatedMeshSections = 0;
+    int32 ConfiguredMaterials = 0;
+
     for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
     {
         if (!InstanceValue.IsValid() || InstanceValue->Type != EJson::Object)
@@ -1405,6 +1414,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         if (!CachedSections)
         {
+            const double GeometryConversionStartSeconds = FPlatformTime::Seconds();
+        {
             TArray<TArray<double>> SourceVertices;
 
             const TArray<TSharedPtr<FJsonValue>>* VertexArray =
@@ -1580,11 +1591,14 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             CachedSections = &SnapshotSectionCache.Add(
                 CurrentMeshId,
                 MoveTemp(Sections));
-}
 
-TMap<int32, FOpenBVESectionBuildData>& Sections =
-*CachedSections;
+            MeshGeometryConversionSeconds +=
+                FPlatformTime::Seconds() - GeometryConversionStartSeconds;
+        }
 
+        TMap<int32, FOpenBVESectionBuildData>& Sections = *CachedSections;
+
+        const double ComponentCreationStartSeconds = FPlatformTime::Seconds();
         UProceduralMeshComponent* ProcMesh = NewObject<UProceduralMeshComponent>(
             this,
             UProceduralMeshComponent::StaticClass(),
@@ -1601,6 +1615,9 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
         ProcMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         ProcMesh->bUseAsyncCooking = false;
         ProcMesh->RegisterComponent();
+        ComponentCreationSeconds +=
+            FPlatformTime::Seconds() - ComponentCreationStartSeconds;
+        ++NewProceduralComponents;
 
         TArray<int32> SortedMaterialIndices;
         Sections.GetKeys(SortedMaterialIndices);
@@ -1614,6 +1631,7 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 continue;
             }
 
+            const double MeshSectionStartSeconds = FPlatformTime::Seconds();
             ProcMesh->CreateMeshSection(
                 MaterialIndex,
                 Section.Vertices,
@@ -1623,7 +1641,11 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 Section.Colors,
                 Section.Tangents,
                 false);
+            MeshSectionCreationSeconds +=
+                FPlatformTime::Seconds() - MeshSectionStartSeconds;
+            ++CreatedMeshSections;
 
+            const double MaterialSetupStartSeconds = FPlatformTime::Seconds();
             const TArray<TSharedPtr<FJsonValue>>* Materials =
                 GetArrayField(Mesh, TEXT("materials"));
             if (Materials && Materials->IsValidIndex(MaterialIndex) &&
@@ -1946,6 +1968,10 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                     }
                 }
             }
+
+            MaterialSetupSeconds +=
+                FPlatformTime::Seconds() - MaterialSetupStartSeconds;
+            ++ConfiguredMaterials;
         }
         TArray<double> ModelMatrixValues;
 
@@ -2210,6 +2236,19 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
         SnapshotBuildMs,
         ImportedInstanceCount,
         ImportedMeshCount);
+
+    UE_LOG(
+        LogTemp,
+        Display,
+        TEXT("[OpenBVE PERF] %s BUILD STAGES | Geometry conversion: %.2f ms | Component create/register: %.2f ms (%d) | Mesh sections: %.2f ms (%d) | Material setup: %.2f ms (%d)"),
+        bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+        MeshGeometryConversionSeconds * 1000.0,
+        ComponentCreationSeconds * 1000.0,
+        NewProceduralComponents,
+        MeshSectionCreationSeconds * 1000.0,
+        CreatedMeshSections,
+        MaterialSetupSeconds * 1000.0,
+        ConfiguredMaterials);
     // Release the parsed JSON after the snapshot has been imported.
     CachedRoot.Reset();
     CachedRevision = INDEX_NONE;
