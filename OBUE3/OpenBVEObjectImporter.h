@@ -94,6 +94,12 @@ private:
     TSharedPtr<FJsonObject> CachedTrainRoot;
     TMap<int32, TSharedPtr<FJsonObject>> CachedMeshDefinitions;
 
+    // Reuse required-texture discovery while a snapshot waits for texture decoding.
+    bool bPreparedTextureWaitCacheValid = false;
+    bool bPreparedTextureWaitIsTrain = false;
+    int32 PreparedTextureWaitRevision = INDEX_NONE;
+    TSet<FString> PreparedRequiredTextureIds;
+
     int32 CachedSceneryRevision = INDEX_NONE;
     int32 CachedTrainRevision = INDEX_NONE;
 
