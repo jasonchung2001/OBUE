@@ -1461,6 +1461,10 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 const bool bIsAdditive =
                     static_cast<int32>(BlendModeValue) == 1;
 
+                // OpenBVE MaterialFlags::Emissive = 1
+                const bool bIsEmissive =
+                    (static_cast<int32>(FlagsValue) & 1) != 0;
+
                 const bool bHasMaterialAlpha =
                     Color.A < 0.999f;
 
@@ -1487,6 +1491,16 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                 if (bIsAdditive && IsValid(AdditiveMaterialTemplate))
                 {
                     ParentMaterial = AdditiveMaterialTemplate.Get();
+                }
+                else if (
+                    bIsEmissive &&
+                    !bHasMaterialAlpha &&
+                    !bUseTextureAlpha &&
+                    IsValid(UnlitMaterialTemplate))
+                {
+                    // Opaque emissive faces retain their texture and vertex/material tint,
+                    // but bypass scene lighting and shadowing.
+                    ParentMaterial = UnlitMaterialTemplate.Get();
                 }
                 else if (
                     bUseTextureAlpha &&
@@ -1561,10 +1575,6 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                         );
                     }
                    
-
-                    // OpenBVE MaterialFlags::Emissive = 1
-                    const bool bIsEmissive =
-                        (static_cast<int32>(FlagsValue) & 1) != 0;
 
                     FLinearColor EmissiveColor = FLinearColor::Black;
 
