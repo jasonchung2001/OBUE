@@ -118,12 +118,15 @@ private:
         bool bDecodeFailed = false;
     };
 
+    using FOpenBVETextureDecodeResult = TPair<FString, FOpenBVETexturePixels>;
     using FOpenBVETextureDecodeQueue = TQueue<
-        TPair<FString, FOpenBVETexturePixels>, EQueueMode::Mpsc>;
+        TSharedPtr<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe>, EQueueMode::Mpsc>;
 
-    // Worker threads only enqueue plain CPU data; the game thread owns all UObject work.
+    // Response backlog and decode state are owned by the game thread.
+    TQueue<FString, EQueueMode::Spsc> PendingTextureResponseQueue;
     TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> CompletedTextureDecodeQueue;
     TSet<FString> PendingTextureDecodeIds;
+    int32 ActiveTextureDecodeJobs = 0;
 
     TMap<FString, FOpenBVETexturePixels> DecodedTextures;
 
