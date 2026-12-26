@@ -1150,7 +1150,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     double MaterialSetupSeconds = 0.0;
     int32 NewProceduralComponents = 0;
     int32 CreatedMeshSections = 0;
-    int32 ConfiguredMaterials = 0;
+    int32 MaterialSectionsProcessed = 0;
 
     for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
     {
@@ -1970,7 +1970,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
             MaterialSetupSeconds +=
                 FPlatformTime::Seconds() - MaterialSetupStartSeconds;
-            ++ConfiguredMaterials;
+            ++MaterialSectionsProcessed;
         }
         TArray<double> ModelMatrixValues;
 
@@ -2239,7 +2239,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     UE_LOG(
         LogTemp,
         Display,
-        TEXT("[OpenBVE PERF] %s BUILD STAGES | Geometry conversion: %.2f ms | Component create/register: %.2f ms (%d) | Mesh sections: %.2f ms (%d) | Material setup: %.2f ms (%d)"),
+        TEXT("[OpenBVE PERF] %s BUILD STAGES | Geometry conversion: %.2f ms | Component create/register: %.2f ms (%d) | Mesh sections: %.2f ms (%d) | Material processing: %.2f ms (%d sections)"),
         bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
         MeshGeometryConversionSeconds * 1000.0,
         ComponentCreationSeconds * 1000.0,
@@ -2247,7 +2247,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         MeshSectionCreationSeconds * 1000.0,
         CreatedMeshSections,
         MaterialSetupSeconds * 1000.0,
-        ConfiguredMaterials);
+        MaterialSectionsProcessed);
     // Release the parsed JSON after the snapshot has been imported.
     CachedRoot.Reset();
     CachedRevision = INDEX_NONE;
