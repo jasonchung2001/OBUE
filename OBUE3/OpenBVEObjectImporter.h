@@ -82,6 +82,13 @@ private:
     bool bActiveSnapshotIsTrain = false;
     int32 ActiveSnapshotRevision = INDEX_NONE;
     FString ActiveSnapshotJson;
+
+    // Snapshot JSON is deserialized on a worker thread. Only the game-thread
+    // completion callback updates the parsed-root caches below.
+    bool bSnapshotJsonParseInProgress = false;
+    bool bPendingJsonParseIsTrain = false;
+    int32 PendingJsonParseRevision = INDEX_NONE;
+
     // Cached parsed snapshots, retained while textures are loading.
     TSharedPtr<FJsonObject> CachedSceneryRoot;
     TSharedPtr<FJsonObject> CachedTrainRoot;
