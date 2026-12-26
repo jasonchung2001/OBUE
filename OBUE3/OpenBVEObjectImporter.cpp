@@ -279,6 +279,14 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
 
         while (IpcActor->DequeueTextureResponse(TextureResponse))
         {
+            PendingTextureResponseQueue.Enqueue(MoveTemp(TextureResponse));
+        }
+
+        // Bound background work so a burst of responses cannot flood the thread pool.
+        constexpr int32 MaxConcurrentTextureDecodeJobs = 4;
+        while (ActiveTextureDecodeJobs < MaxConcurrentTextureDecodeJobs &&
+            PendingTextureResponseQueue.Dequeue(TextureResponse))
+        {
             const double SingleTextureStartSeconds = FPlatformTime::Seconds();
             const bool bTextureProcessed = ParseTextureResponse(TextureResponse);
             const double SingleTextureMs =
@@ -305,12 +313,18 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
 
     if (CompletedTextureDecodeQueue.IsValid())
     {
-        TPair<FString, FOpenBVETexturePixels> Completed;
+        TSharedPtr<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe> Completed;
         while (TextureUploadsProcessed < MaxTextureUploadsPerFrame &&
             CompletedTextureDecodeQueue->Dequeue(Completed))
         {
-            const FString& TextureId = Completed.Key;
-            FOpenBVETexturePixels& Prepared = Completed.Value;
+            if (!Completed.IsValid())
+            {
+                continue;
+            }
+
+            --ActiveTextureDecodeJobs;
+            const FString& TextureId = Completed->Key;
+            FOpenBVETexturePixels& Prepared = Completed->Value;
             PendingTextureDecodeIds.Remove(TextureId);
 
             if (Prepared.bNeedsFallback)
@@ -2188,6 +2202,8 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
         TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> ResultQueue =
             CompletedTextureDecodeQueue;
 
+        ++ActiveTextureDecodeJobs;
+
         Async(EAsyncExecution::ThreadPool,
             [TextureId,
              TexturePath,
@@ -2268,10 +2284,11 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                     Prepared.RGBA = MoveTemp(DecodedPixels);
                 }
 
-                ResultQueue->Enqueue(
-                    TPair<FString, FOpenBVETexturePixels>(
+                TSharedPtr<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe> Result =
+                    MakeShared<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe>(
                         TextureId,
-                        MoveTemp(Prepared)));
+                        MoveTemp(Prepared));
+                ResultQueue->Enqueue(Result);
             });
 
         return true;
