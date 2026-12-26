@@ -1415,7 +1415,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         if (!CachedSections)
         {
             const double GeometryConversionStartSeconds = FPlatformTime::Seconds();
-        {
             TArray<TArray<double>> SourceVertices;
 
             const TArray<TSharedPtr<FJsonValue>>* VertexArray =
