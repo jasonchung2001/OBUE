@@ -686,46 +686,22 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         }
     }
 
-    // Collect only mesh IDs referenced by instances in this snapshot.
-    // CachedMeshDefinitions may contain meshes from earlier snapshots that
-    // are not needed by the current train or scenery.
-    TSet<int32> SnapshotMeshIds;
-
-    for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
-    {
-        if (!InstanceValue.IsValid() ||
-            InstanceValue->Type != EJson::Object)
-        {
-            continue;
-        }
-
-        double MeshIdNumber = INDEX_NONE;
-
-        if (InstanceValue->AsObject()->TryGetNumberField(
-            TEXT("meshId"),
-            MeshIdNumber))
-        {
-            SnapshotMeshIds.Add(static_cast<int32>(MeshIdNumber));
-        }
-    }
-
-    // ============================================================
-    // Request unique textures only from meshes used by this snapshot.
+    // Preload textures from every mesh definition supplied by this
+    // snapshot, not just meshes currently referenced by visible instances.
+    // This moves texture requests ahead of the train reaching new objects.
+    // MeshesById also retains definitions cached from earlier snapshots.
     // ============================================================
 
     if (IsValid(IpcActor))
     {
-        for (const int32 MeshId : SnapshotMeshIds)
+        for (const TPair<int32, TSharedPtr<FJsonObject>>& MeshPair : MeshesById)
         {
-            const TSharedPtr<FJsonObject>* MeshPtr =
-                MeshesById.Find(MeshId);
+            const TSharedPtr<FJsonObject>& Mesh = MeshPair.Value;
 
-            if (!MeshPtr || !MeshPtr->IsValid())
+            if (!Mesh.IsValid())
             {
                 continue;
             }
-
-            const TSharedPtr<FJsonObject>& Mesh = *MeshPtr;
 
             const TArray<TSharedPtr<FJsonValue>>* Materials =
                 GetArrayField(Mesh, TEXT("materials"));
