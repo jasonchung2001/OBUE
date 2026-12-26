@@ -16,6 +16,7 @@
 #include "Modules/ModuleManager.h"
 #include "Misc/Paths.h"
 #include "HAL/PlatformTime.h"
+#include "Async/Async.h"
 
 namespace
 {
@@ -150,6 +151,7 @@ namespace
     }
 
     static bool LoadImageFileAsRGBA(
+        IImageWrapperModule& ImageWrapperModule,
         const FString& FilePath,
         TArray<uint8>& OutPixels,
         int32& OutWidth,
@@ -161,10 +163,6 @@ namespace
         {
             return false;
         }
-
-        IImageWrapperModule& ImageWrapperModule =
-            FModuleManager::LoadModuleChecked<IImageWrapperModule>(
-                TEXT("ImageWrapper"));
 
         const EImageFormat ImageFormat =
             ImageWrapperModule.DetectImageFormat(
@@ -225,6 +223,7 @@ namespace
 AOpenBVEObjectImporter::AOpenBVEObjectImporter()
 {
     PrimaryActorTick.bCanEverTick = true;
+    CompletedTextureDecodeQueue = MakeShared<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe>();
 
     USceneComponent* SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
     SetRootComponent(SceneRoot);
@@ -296,6 +295,68 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                     TextureResponse.Len(),
                     bTextureProcessed ? 1 : 0);
             }
+        }
+    }
+
+    // Consume completed CPU decode jobs on the game thread. Limit texture creation
+    // to one per frame for now; a configurable time/byte upload budget follows later.
+    int32 TextureUploadsProcessed = 0;
+    constexpr int32 MaxTextureUploadsPerFrame = 1;
+
+    if (CompletedTextureDecodeQueue.IsValid())
+    {
+        TPair<FString, FOpenBVETexturePixels> Completed;
+        while (TextureUploadsProcessed < MaxTextureUploadsPerFrame &&
+            CompletedTextureDecodeQueue->Dequeue(Completed))
+        {
+            const FString& TextureId = Completed.Key;
+            FOpenBVETexturePixels& Prepared = Completed.Value;
+            PendingTextureDecodeIds.Remove(TextureId);
+
+            if (Prepared.bNeedsFallback)
+            {
+                if (!FallbackTextureRequestedIds.Contains(TextureId))
+                {
+                    FallbackTextureRequestedIds.Add(TextureId);
+                    if (IsValid(IpcActor))
+                    {
+                        IpcActor->RequestTexture(TextureId, true);
+                        UE_LOG(
+                            LogTemp,
+                            Warning,
+                            TEXT("[OpenBVE Textures] Direct loading failed; requested Base64 fallback: %s"),
+                            *TextureId);
+                    }
+                }
+                continue;
+            }
+
+            if (Prepared.bDecodeFailed)
+            {
+                UE_LOG(
+                    LogTemp,
+                    Error,
+                    TEXT("[OpenBVE Textures] Image decode failed: %s"),
+                    *TextureId);
+                continue;
+            }
+
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE Texture Alpha] %s | Opaque: %d | Transparent: %d | Semi-transparent: %d"),
+                *TextureId,
+                Prepared.OpaquePixelCount,
+                Prepared.TransparentPixelCount,
+                Prepared.SemiTransparentPixelCount);
+
+            DecodedTextures.Add(TextureId, MoveTemp(Prepared));
+            if (const FOpenBVETexturePixels* StoredPixels = DecodedTextures.Find(TextureId))
+            {
+                CreateTextureFromPixels(TextureId, *StoredPixels);
+            }
+
+            ++TextureUploadsProcessed;
         }
     }
 
@@ -2101,151 +2162,117 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
             return false;
         }
 
-        TArray<uint8> DecodedPixels;
-        bool bLoadedDirectly = false;
-
-        if (!TexturePath.IsEmpty())
+        // Ignore duplicate responses while this texture is being decoded or is already ready.
+        if (DecodedTextures.Contains(TextureId) ||
+            CreatedTextures.Contains(TextureId) ||
+            PendingTextureDecodeIds.Contains(TextureId))
         {
-            int32 DirectWidth = 0;
-            int32 DirectHeight = 0;
-            TArray<uint8> DirectPixels;
-
-            bLoadedDirectly = LoadImageFileAsRGBA(
-                TexturePath,
-                DirectPixels,
-                DirectWidth,
-                DirectHeight
-            );
-
-            if (bLoadedDirectly &&
-                DirectWidth == Width &&
-                DirectHeight == Height &&
-                DirectPixels.Num() == ExpectedBytes)
-            {
-                DecodedPixels = MoveTemp(DirectPixels);
-            }
-            else
-            {
-                bLoadedDirectly = false;
-            }
+            return true;
         }
 
-        if (!bLoadedDirectly)
-        {
-            // Request Base64 pixels if direct file loading failed.
-            if (PixelsBase64.IsEmpty())
+        PendingTextureDecodeIds.Add(TextureId);
+
+        FOpenBVETexturePixels TextureMetadata;
+        TextureMetadata.Width = Width;
+        TextureMetadata.Height = Height;
+        TextureMetadata.TexturePath = TexturePath;
+        TextureMetadata.CurrentFrame = static_cast<int32>(CurrentFrameNumber);
+        TextureMetadata.TotalFrames = FMath::Max(1, static_cast<int32>(TotalFramesNumber));
+        TextureMetadata.FrameInterval = FrameIntervalNumber;
+
+        // Load the module on the game thread. The module remains loaded while the
+        // worker uses its image-wrapper factory; no UObject is accessed by the worker.
+        IImageWrapperModule* ImageWrapperModule =
+            &FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
+
+        TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> ResultQueue =
+            CompletedTextureDecodeQueue;
+
+        Async(EAsyncExecution::ThreadPool,
+            [TextureId,
+             TexturePath,
+             PixelsBase64,
+             ExpectedBytes,
+             TextureMetadata = MoveTemp(TextureMetadata),
+             ImageWrapperModule,
+             ResultQueue]() mutable
             {
-                if (!FallbackTextureRequestedIds.Contains(TextureId))
+                FOpenBVETexturePixels Prepared = MoveTemp(TextureMetadata);
+                TArray<uint8> DecodedPixels;
+                bool bLoadedDirectly = false;
+
+                if (!TexturePath.IsEmpty())
                 {
-                    FallbackTextureRequestedIds.Add(TextureId);
+                    int32 DirectWidth = 0;
+                    int32 DirectHeight = 0;
+                    TArray<uint8> DirectPixels;
 
-                    if (IsValid(IpcActor))
+                    bLoadedDirectly = LoadImageFileAsRGBA(
+                        *ImageWrapperModule,
+                        TexturePath,
+                        DirectPixels,
+                        DirectWidth,
+                        DirectHeight);
+
+                    if (bLoadedDirectly &&
+                        DirectWidth == Prepared.Width &&
+                        DirectHeight == Prepared.Height &&
+                        DirectPixels.Num() == ExpectedBytes)
                     {
-                        IpcActor->RequestTexture(TextureId, true);
-
-                        UE_LOG(
-                            LogTemp,
-                            Warning,
-                            TEXT("[OpenBVE Textures] Direct loading failed; requested Base64 fallback: %s"),
-                            *TextureId
-                        );
+                        DecodedPixels = MoveTemp(DirectPixels);
+                    }
+                    else
+                    {
+                        bLoadedDirectly = false;
                     }
                 }
 
-                return false;
-            }
+                if (!bLoadedDirectly)
+                {
+                    if (PixelsBase64.IsEmpty())
+                    {
+                        Prepared.bNeedsFallback = true;
+                    }
+                    else if (!FBase64::Decode(PixelsBase64, DecodedPixels) ||
+                        DecodedPixels.Num() != ExpectedBytes)
+                    {
+                        Prepared.bDecodeFailed = true;
+                    }
+                }
 
-            if (!FBase64::Decode(PixelsBase64, DecodedPixels))
-            {
-                UE_LOG(
-                    LogTemp,
-                    Error,
-                    TEXT("[OpenBVE Textures] Base64 fallback decoding failed: %s"),
-                    *TextureId
-                );
+                if (!Prepared.bNeedsFallback && !Prepared.bDecodeFailed)
+                {
+                    for (int32 PixelIndex = 0;
+                        PixelIndex + 3 < DecodedPixels.Num();
+                        PixelIndex += 4)
+                    {
+                        const uint8 Alpha = DecodedPixels[PixelIndex + 3];
 
-                return false;
-            }
-        }
+                        if (Alpha == 0)
+                        {
+                            ++Prepared.TransparentPixelCount;
+                        }
+                        else if (Alpha < 255)
+                        {
+                            ++Prepared.SemiTransparentPixelCount;
+                        }
+                        else
+                        {
+                            ++Prepared.OpaquePixelCount;
+                        }
+                    }
 
-        
+                    Prepared.bHasTransparency =
+                        Prepared.TransparentPixelCount > 0 ||
+                        Prepared.SemiTransparentPixelCount > 0;
+                    Prepared.RGBA = MoveTemp(DecodedPixels);
+                }
 
-        FOpenBVETexturePixels TextureData;
-
-        TextureData.Width = Width;
-        TextureData.Height = Height;
-        TextureData.TexturePath = TexturePath;
-        int32 TransparentPixelCount = 0;
-        int32 SemiTransparentPixelCount = 0;
-        int32 OpaquePixelCount = 0;
-
-        for (int32 PixelIndex = 0;
-            PixelIndex < DecodedPixels.Num();
-            PixelIndex += 4)
-        {
-            const uint8 Alpha = DecodedPixels[PixelIndex + 3];
-
-            if (Alpha == 0)
-            {
-                ++TransparentPixelCount;
-            }
-            else if (Alpha < 255)
-            {
-                ++SemiTransparentPixelCount;
-            }
-            else
-            {
-                ++OpaquePixelCount;
-            }
-        }
-
-        UE_LOG(
-            LogTemp,
-            Display,
-            TEXT(
-                "[OpenBVE Texture Alpha] %s | "
-                "Opaque: %d | Transparent: %d | Semi-transparent: %d"
-            ),
-            *TextureId,
-            OpaquePixelCount,
-            TransparentPixelCount,
-            SemiTransparentPixelCount
-        );
-        TextureData.bHasTransparency =
-            TransparentPixelCount > 0 ||
-            SemiTransparentPixelCount > 0;
-        TextureData.RGBA = MoveTemp(DecodedPixels);
-
-        TextureData.CurrentFrame =
-            static_cast<int32>(CurrentFrameNumber);
-
-        TextureData.TotalFrames =
-            FMath::Max(1, static_cast<int32>(TotalFramesNumber));
-
-        TextureData.FrameInterval = FrameIntervalNumber;
-
-        DecodedTextures.Add(TextureId, MoveTemp(TextureData));
-
-        const FOpenBVETexturePixels* StoredPixels =
-            DecodedTextures.Find(TextureId);
-
-        if (StoredPixels)
-        {
-            CreateTextureFromPixels(TextureId, *StoredPixels);
-        }
-
-        UE_LOG(
-            LogTemp,
-            Display,
-            TEXT(
-                "[OpenBVE Textures] Decoded %s: "
-                "%dx%d, %d RGBA bytes."
-            ),
-            *TextureId,
-            Width,
-            Height,
-            static_cast<int32>(ExpectedBytes)
-        );
+                ResultQueue->Enqueue(
+                    TPair<FString, FOpenBVETexturePixels>(
+                        TextureId,
+                        MoveTemp(Prepared)));
+            });
 
         return true;
     }
