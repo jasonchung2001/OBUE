@@ -232,12 +232,13 @@ public:
             }
 
             ResponseQueue.Enqueue(StateResponse);
-            // Request the player's train-object snapshot every 0.1 seconds.
-            // Static scenery is loaded once after connecting; it is not polled
-            // continuously because its snapshot is large and normally unchanged.
+            // Request the player's train-object snapshot at most once per second.
+            // The request is synchronous and can be expensive, so measure the
+            // interval from completion to avoid immediately issuing another
+            // snapshot after a slow response. Static scenery is loaded only once.
             const double CurrentTime = FPlatformTime::Seconds();
 
-            if (CurrentTime - LastSnapshotRequestTime >= 0.1)
+            if (CurrentTime - LastSnapshotRequestTime >= 1.0)
             {
                 FString TrainSnapshotResponse;
 
@@ -263,7 +264,7 @@ public:
                     );
                 }
 
-                LastSnapshotRequestTime = CurrentTime;
+                LastSnapshotRequestTime = FPlatformTime::Seconds();
             }
 
             // Keep the original 20 Hz idle state-poll cadence. During a full
