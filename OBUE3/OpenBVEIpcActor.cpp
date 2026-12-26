@@ -167,33 +167,29 @@ public:
                 break;
             }
 
-            // Process at most one queued texture request per worker cycle.
-            // Texture transfers are synchronous, so draining the entire queue
-            // here would prevent simulation-state polling for the duration of
-            // a potentially large preload batch.
+            // Transfer a small bounded batch of textures before polling simulation
+            // state. This amortizes loop overhead without allowing a large preload
+            // queue to starve camera/train-state updates.
+            constexpr int32 MaxTextureRequestsPerCycle = 2;
+            int32 TextureRequestsThisCycle = 0;
             FString TextureRequest;
 
-            if (TextureRequestQueue.Dequeue(TextureRequest))
+            while (TextureRequestsThisCycle < MaxTextureRequestsPerCycle &&
+                TextureRequestQueue.Dequeue(TextureRequest))
             {
                 FTCHARToUTF8 Converted(*TextureRequest);
 
                 FString TextureResponse;
-                UE_LOG(
-                    LogTemp,
-                    Warning,
-                    TEXT("[OpenBVE IPC DEBUG] Sending texture request to host: %s"),
-                    *TextureRequest
-                );
-
                 if (SendRequest(
                     Converted.Get(),
                     TextureResponse))
                 {
                     TextureResponseQueue.Enqueue(TextureResponse);
+                    ++TextureRequestsThisCycle;
 
                     UE_LOG(
                         LogTemp,
-                        Display,
+                        Verbose,
                         TEXT("[OpenBVE IPC] Texture response received (%d characters)."),
                         TextureResponse.Len()
                     );
@@ -270,8 +266,10 @@ public:
                 LastSnapshotRequestTime = CurrentTime;
             }
 
-            // Keep the worker responsive between IPC requests.
-            for (int32 i = 0; i < 5 && !bStopRequested; i++)
+            // Avoid the previous fixed 50 ms idle delay. The pipe operations
+            // already block while waiting for each response; a short pause is
+            // sufficient to avoid a tight polling loop.
+            if (!bStopRequested)
             {
                 FPlatformProcess::Sleep(0.01f);
             }
