@@ -266,12 +266,16 @@ public:
                 LastSnapshotRequestTime = CurrentTime;
             }
 
-            // Avoid the previous fixed 50 ms idle delay. The pipe operations
-            // already block while waiting for each response; a short pause is
-            // sufficient to avoid a tight polling loop.
+            // Keep the original 20 Hz idle state-poll cadence. During a full
+            // texture batch, shorten the pause so the next batch can start sooner.
             if (!bStopRequested)
             {
-                FPlatformProcess::Sleep(0.01f);
+                const float SleepSeconds =
+                    TextureRequestsThisCycle == MaxTextureRequestsPerCycle
+                    ? 0.01f
+                    : 0.05f;
+
+                FPlatformProcess::Sleep(SleepSeconds);
             }
         }
 
