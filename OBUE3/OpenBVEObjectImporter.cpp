@@ -521,6 +521,8 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
     ImportedInstanceCount = 0;
     ImportedMeshCount = 0;
     bHasImportedSnapshot = false;
+    bPreparedTextureWaitCacheValid = false;
+    PreparedRequiredTextureIds.Reset();
 
     LastProcessedSnapshotRevision = INDEX_NONE;
     LastProcessedTrainSnapshotRevision = INDEX_NONE;
@@ -732,6 +734,43 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     const TArray<TSharedPtr<FJsonValue>>* InstanceArray =
         GetArrayField(Snapshot, TEXT("instances"));
 
+    if (!MeshArray || !InstanceArray)
+    {
+        UE_LOG(LogTemp, Error,
+            TEXT("[OpenBVE Objects] Snapshot is missing meshDefinitions/meshes or instances."));
+        return;
+    }
+
+    // While waiting for this revision's textures, avoid rebuilding mesh maps,
+    // rescanning instances, and repeating diagnostic traversals every frame.
+    if (bPreparedTextureWaitCacheValid &&
+        bPreparedTextureWaitIsTrain == bTrainSnapshot &&
+        PreparedTextureWaitRevision == CurrentRevision)
+    {
+        int32 MissingCachedTextureCount = 0;
+        for (const FString& TextureId : PreparedRequiredTextureIds)
+        {
+            if (!DecodedTextures.Contains(TextureId))
+            {
+                ++MissingCachedTextureCount;
+            }
+        }
+
+        if (MissingCachedTextureCount > 0)
+        {
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE Textures] Waiting for %d cached current-snapshot textures."),
+                MissingCachedTextureCount);
+            return;
+        }
+
+        // All required textures are ready. Fall through to the normal import path.
+        bPreparedTextureWaitCacheValid = false;
+        PreparedRequiredTextureIds.Reset();
+    }
+
     UE_LOG(
         LogTemp,
         Warning,
@@ -857,13 +896,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             FirstInteriorMeshId
         );
     }
-    if (!MeshArray || !InstanceArray)
-    {
-        UE_LOG(LogTemp, Error,
-            TEXT("[OpenBVE Objects] Snapshot is missing meshDefinitions/meshes or instances."));
-        return;
-    }
-
     TMap<int32, TSharedPtr<FJsonObject>> MeshesById =
         CachedMeshDefinitions;
 
@@ -1059,10 +1091,17 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
     if (MissingRequiredTextureCount > 0)
     {
+        // Cache the required set for this exact snapshot. The next Tick can
+        // check readiness without repeating the expensive discovery scans.
+        bPreparedTextureWaitCacheValid = true;
+        bPreparedTextureWaitIsTrain = bTrainSnapshot;
+        PreparedTextureWaitRevision = CurrentRevision;
+        PreparedRequiredTextureIds = MoveTemp(RequiredTextureIds);
+
         UE_LOG(
             LogTemp,
             Display,
-            TEXT("[OpenBVE Textures] Waiting for %d current-snapshot textures; other preloads continue."),
+            TEXT("[OpenBVE Textures] Waiting for %d current-snapshot textures; cached the required set."),
             MissingRequiredTextureCount);
 
         return;
