@@ -10,6 +10,8 @@ namespace OpenBVESimulationHost.Protocol
         [DataMember(Name = "status")] public string Status { get; set; }
         [DataMember(Name = "meshDefinitions")] public List<StaticMeshDefinition> MeshDefinitions { get; set; }
         [DataMember(Name = "instances")] public List<StaticObjectInstance> Instances { get; set; }
+        [DataMember(Name = "lightingAmount")]
+        public float LightingAmount { get; set; }
     }
 
     [DataContract]

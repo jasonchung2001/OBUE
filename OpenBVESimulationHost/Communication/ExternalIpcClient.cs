@@ -559,6 +559,15 @@ namespace OpenBVEMigration.Communication
                     IpcResponse response =
                         Deserialize<IpcResponse>(responseJson);
 
+                    Console.WriteLine("[IPC DEBUG] Static lightingAmount: " +
+    (response.StaticObjects == null
+        ? "N/A"
+        : response.StaticObjects.LightingAmount.ToString("F3")));
+
+                    Console.WriteLine("[IPC DEBUG] Train lightingAmount: " +
+                        (response.TrainObjects == null
+                            ? "N/A"
+                            : response.TrainObjects.LightingAmount.ToString("F3")));
                     Console.WriteLine(
                         "[IPC DEBUG] Deserialization successful.");
 
