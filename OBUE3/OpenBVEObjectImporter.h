@@ -66,6 +66,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
     FName TextureParameterName = TEXT("OpenBVETexture");
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    FName NightTextureParameterName = TEXT("OpenBVENightTexture");
+
 protected:
     virtual void BeginPlay() override;
 
@@ -144,8 +147,13 @@ private:
     FVector ConvertOpenBVEPosition(const FVector& Value) const;
     FVector ConvertOpenBVENormal(const FVector& Value) const;
     TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingTextureMaterials;
+    TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingNightTextureMaterials;
 
     void ApplyTextureToPendingMaterials(
+        const FString& TextureId,
+        UTexture2D* Texture);
+
+    void ApplyNightTextureToPendingMaterials(
         const FString& TextureId,
         UTexture2D* Texture);
 };

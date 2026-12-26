@@ -429,6 +429,7 @@ void AOpenBVEObjectImporter::ImportTrainSnapshot()
         IpcActor->TrainObjectSnapshotRevision);
 }
 
+
 void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     const FString& SnapshotJson,
     bool bTrainSnapshot,
@@ -819,6 +820,10 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     int32 InteriorInstancesInSnapshot = 0;
     int32 ExistingInteriorInstances = 0;
     int32 NewlyCreatedInteriorComponents = 0;
+    int32 DayNightBlendInstanceCount = 0;
+    double MinDayNightBlend = 255.0;
+    double MaxDayNightBlend = 0.0;
+    int32 DayNightBlendDebugCount = 0;
 
     // Build each mesh's converted geometry only once per snapshot.
     TMap<int32, TMap<int32, FOpenBVESectionBuildData>>
@@ -882,10 +887,58 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             continue;
         }
 
+        double DaytimeNighttimeBlend = 0.0;
+
+        if (Instance->TryGetNumberField(
+            TEXT("daytimeNighttimeBlend"),
+            DaytimeNighttimeBlend))
+        {
+            MinDayNightBlend = FMath::Min(
+                MinDayNightBlend,
+                DaytimeNighttimeBlend);
+
+            MaxDayNightBlend = FMath::Max(
+                MaxDayNightBlend,
+                DaytimeNighttimeBlend);
+
+            ++DayNightBlendInstanceCount;
+        }
+
+        if (Instance->TryGetNumberField(
+            TEXT("daytimeNighttimeBlend"),
+            DaytimeNighttimeBlend))
+        {
+            if (DayNightBlendDebugCount < 5)
+            {
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("[OpenBVE DayNight Debug] Instance=%d | Blend=%f"),
+                    static_cast<int32>(InstanceIdNumber),
+                    DaytimeNighttimeBlend
+                );
+
+                ++DayNightBlendDebugCount;
+            }
+        }
+
         const int32 InstanceId =
             static_cast<int32>(InstanceIdNumber);
 
         SnapshotInstanceIds.Add(InstanceId);
+        double DaytimeNighttimeBlendValue = 0.0;
+
+        Instance->TryGetNumberField(
+            TEXT("daytimeNighttimeBlend"),
+            DaytimeNighttimeBlendValue);
+
+        const float NightBlend = bTrainSnapshot
+            ? FMath::Clamp(
+                static_cast<float>(DaytimeNighttimeBlendValue) / 255.0f,
+                0.0f,
+                1.0f)
+            : 0.0f;
+
 
         if (bTrainSnapshot && bIsInterior)
         {
@@ -898,7 +951,24 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             if (IsValid(ExistingComponent->Get()))
             {
                 UProceduralMeshComponent* Component = ExistingComponent->Get();
+                if (bTrainSnapshot)
+                {
+                    for (int32 MaterialIndex = 0;
+                        MaterialIndex < Component->GetNumMaterials();
+                        ++MaterialIndex)
+                    {
+                        UMaterialInstanceDynamic* ComponentMID =
+                            Cast<UMaterialInstanceDynamic>(
+                                Component->GetMaterial(MaterialIndex));
 
+                        if (ComponentMID)
+                        {
+                            ComponentMID->SetScalarParameterValue(
+                                TEXT("OpenBVENightBlend"),
+                                NightBlend);
+                        }
+                    }
+                }
                 // Update the existing component's position from the latest snapshot.
                 // This is important because train objects move between snapshots.
                 
@@ -1283,6 +1353,12 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                     TEXT("daytimeTextureId"),
                     DaytimeTextureId);
 
+                FString NighttimeTextureId;
+
+                MaterialObject->TryGetStringField(
+                    TEXT("nighttimeTextureId"),
+                    NighttimeTextureId);
+
                 const bool bIsAdditive =
                     static_cast<int32>(BlendModeValue) == 1;
 
@@ -1444,12 +1520,53 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
                             }
                         }
                     }
+                    if (!NighttimeTextureId.IsEmpty())
+                    {
+                        TObjectPtr<UTexture2D>* ExistingNightTexture =
+                            CreatedTextures.Find(NighttimeTextureId);
+
+                        if (ExistingNightTexture &&
+                            IsValid(ExistingNightTexture->Get()))
+                        {
+                            MID->SetTextureParameterValue(
+                                NightTextureParameterName,
+                                ExistingNightTexture->Get());
+                        }
+                        else
+                        {
+                            PendingNightTextureMaterials.FindOrAdd(
+                                NighttimeTextureId).Add(MID);
+                        }
+                    }
 
                     SnapshotMaterialCache.Add(MaterialKey, MID);
                 }
                 if (MID)
                 {
-                    ProcMesh->SetMaterial(MaterialIndex, MID);
+                    if (bTrainSnapshot)
+                    {
+                        UMaterialInstanceDynamic* ComponentMID =
+                            UMaterialInstanceDynamic::Create(MID, ProcMesh);
+
+                        if (ComponentMID)
+                        {
+                            ComponentMID->SetScalarParameterValue(
+                                TEXT("OpenBVENightBlend"),
+                                NightBlend);
+
+                            ProcMesh->SetMaterial(
+                                MaterialIndex,
+                                ComponentMID);
+                        }
+                        else
+                        {
+                            ProcMesh->SetMaterial(MaterialIndex, MID);
+                        }
+                    }
+                    else
+                    {
+                        ProcMesh->SetMaterial(MaterialIndex, MID);
+                    }
                 }
             }
         }
@@ -1617,6 +1734,15 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
             InteriorBoolReadCount,
             InteriorTrueCount);
     }
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("[OpenBVE DayNight Range] %s | Instances=%d | Min=%.1f | Max=%.1f"),
+        bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+        DayNightBlendInstanceCount,
+        MinDayNightBlend,
+        MaxDayNightBlend
+    );
     for (const TPair<int32, TObjectPtr<UProceduralMeshComponent>>& Pair
         : TargetComponentsByInstanceId)
     {
@@ -2116,7 +2242,9 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
         NewTexture->UpdateResource();
 
         CreatedTextures.Add(TextureId, NewTexture);
+
         ApplyTextureToPendingMaterials(TextureId, NewTexture);
+        ApplyNightTextureToPendingMaterials(TextureId, NewTexture);
 
         UE_LOG(
             LogTemp,
@@ -2169,4 +2297,42 @@ TMap<int32, FOpenBVESectionBuildData>& Sections =
 
 
 
+    }
+
+    void AOpenBVEObjectImporter::ApplyNightTextureToPendingMaterials(
+        const FString& TextureId,
+        UTexture2D* Texture)
+    {
+        if (!IsValid(Texture))
+        {
+            return;
+        }
+
+        TArray<UMaterialInstanceDynamic*>* Materials =
+            PendingNightTextureMaterials.Find(TextureId);
+
+        if (!Materials)
+        {
+            return;
+        }
+
+        for (UMaterialInstanceDynamic* MID : *Materials)
+        {
+            if (IsValid(MID))
+            {
+                MID->SetTextureParameterValue(
+                    NightTextureParameterName,
+                    Texture);
+            }
+        }
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE Materials] Applied nighttime texture %s to %d materials."),
+            *TextureId,
+            Materials->Num()
+        );
+
+        PendingNightTextureMaterials.Remove(TextureId);
     }
