@@ -490,30 +490,14 @@ private:
 
     void ResetSessionQueues()
     {
-        TSharedPtr<FString, ESPMode::ThreadSafe> Snapshot;
-        while (StaticObjectSnapshotQueue.Dequeue(Snapshot))
-        {
-            if (PendingSnapshotHandoffCount)
-                PendingSnapshotHandoffCount->fetch_sub(1, std::memory_order_acq_rel);
-        }
-        while (TrainObjectSnapshotQueue.Dequeue(Snapshot))
-        {
-            if (PendingSnapshotHandoffCount)
-                PendingSnapshotHandoffCount->fetch_sub(1, std::memory_order_acq_rel);
-        }
-
-        FString Discarded;
-        while (ResponseQueue.Dequeue(Discarded)) {}
-        while (TextureResponseQueue.Dequeue(Discarded)) {}
-        while (DispatchedTextureRequestQueue.Dequeue(Discarded)) {}
-
+        // This worker is the sole consumer of TextureRequestQueue. The actor
+        // thread owns the other queues and drains them when it observes the
+        // generation change.
         TPair<FString, FString> TextureRequest;
-        while (TextureRequestQueue.Dequeue(TextureRequest)) {}
-        TextureRequestsQueuedCount.store(0, std::memory_order_release);
-        TextureResponsesPendingCount.store(0, std::memory_order_release);
-
-        if (SnapshotImportInProgress)
-            SnapshotImportInProgress->store(false, std::memory_order_release);
+        while (TextureRequestQueue.Dequeue(TextureRequest))
+        {
+            TextureRequestsQueuedCount.fetch_sub(1, std::memory_order_relaxed);
+        }
     }
 
     TQueue<FString, EQueueMode::Mpsc> CommandQueue;
@@ -839,6 +823,24 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
             TEXT("[OpenBVE IPC] Applying session change %lld -> %lld before snapshot handoff."),
             SessionGeneration, NewSessionGeneration);
         SessionGeneration = NewSessionGeneration;
+
+        // The actor thread is the sole consumer of these queues. Discard all
+        // responses from the previous OpenBVE session before publishing new data.
+        TSharedPtr<FString, ESPMode::ThreadSafe> StaleSnapshot;
+        while (Worker->DequeueStaticObjectSnapshot(StaleSnapshot))
+        {
+            PendingSnapshotHandoffCount.fetch_sub(1, std::memory_order_acq_rel);
+        }
+        while (Worker->DequeueTrainObjectSnapshot(StaleSnapshot))
+        {
+            PendingSnapshotHandoffCount.fetch_sub(1, std::memory_order_acq_rel);
+        }
+
+        FString StaleResponse;
+        while (Worker->DequeueResponse(StaleResponse)) {}
+        while (Worker->DequeueTextureResponse(StaleResponse)) {}
+        while (Worker->DequeueTextureRequestDispatched(StaleResponse)) {}
+
         StaticObjectSnapshotJson.Reset();
         TrainObjectSnapshotJson.Reset();
         StaticObjectSnapshotReceived = false;
