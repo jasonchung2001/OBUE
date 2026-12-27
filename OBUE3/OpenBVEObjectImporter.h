@@ -141,7 +141,7 @@ private:
     TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> CompletedTextureDecodeQueue;
     TSet<FString> PendingTextureDecodeIds;
     int32 ActiveTextureDecodeJobs = 0;
-    FThreadSafeCounter CompletedTextureResultsPending;
+    TSharedPtr<FThreadSafeCounter, ESPMode::ThreadSafe> CompletedTextureResultsPending;
 
     // Rolling texture pipeline telemetry (game-thread owned).
     double LastTexturePipelineTelemetryTime = 0.0;
