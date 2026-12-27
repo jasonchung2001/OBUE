@@ -1855,6 +1855,11 @@ namespace OpenBve
 			
 
 			int instanceId = 0;
+			int invalidMatrixCount = 0;
+			int matrixCount = 0;
+			int materialCount = 0;
+			int texturedMaterialCount = 0;
+			int alphaDisabledMaterialCount = 0;
 
 			foreach (ObjectState state in states)
 			{
@@ -1952,12 +1957,28 @@ Normal = new[] { faceVertex.Normal.X, faceVertex.Normal.Y, faceVertex.Normal.Z }
 							NighttimeTextureId = null,
 							LightMapTextureId = null
 						});
+						materialCount++;
+						if (material.DaytimeTexture != null || material.NighttimeTexture != null || material.LightMapTexture != null) texturedMaterialCount++;
+						if (((int)material.Flags & 16) != 0) alphaDisabledMaterialCount++;
 					}
 				
 	result.MeshDefinitions.Add(meshData);
 	               }
 
 var matrix = state.ModelMatrix;
+				matrixCount++;
+				if (double.IsNaN(matrix.Row0.X) || double.IsInfinity(matrix.Row0.X) ||
+					double.IsNaN(matrix.Row0.Y) || double.IsInfinity(matrix.Row0.Y) ||
+					double.IsNaN(matrix.Row0.Z) || double.IsInfinity(matrix.Row0.Z) ||
+					double.IsNaN(matrix.Row1.X) || double.IsInfinity(matrix.Row1.X) ||
+					double.IsNaN(matrix.Row1.Y) || double.IsInfinity(matrix.Row1.Y) ||
+					double.IsNaN(matrix.Row1.Z) || double.IsInfinity(matrix.Row1.Z) ||
+					double.IsNaN(matrix.Row2.X) || double.IsInfinity(matrix.Row2.X) ||
+					double.IsNaN(matrix.Row2.Y) || double.IsInfinity(matrix.Row2.Y) ||
+					double.IsNaN(matrix.Row2.Z) || double.IsInfinity(matrix.Row2.Z) ||
+					double.IsNaN(matrix.Row3.X) || double.IsInfinity(matrix.Row3.X) ||
+					double.IsNaN(matrix.Row3.Y) || double.IsInfinity(matrix.Row3.Y) ||
+					double.IsNaN(matrix.Row3.Z) || double.IsInfinity(matrix.Row3.Z)) invalidMatrixCount++;
 				
 				result.Instances.Add(new StaticObjectInstanceData
                {
@@ -1980,6 +2001,7 @@ IsInterior =
 				});
            }
 
+           Console.WriteLine("[IPC SNAPSHOT BUILD] " + result.Type + " | Meshes=" + result.MeshDefinitions.Count + " | Instances=" + result.Instances.Count + " | Matrices=" + matrixCount + " | NonFiniteMatrices=" + invalidMatrixCount + " | Materials=" + materialCount + " | TexturedMaterials=" + texturedMaterialCount + " | DisableTextureAlpha=" + alphaDisabledMaterialCount);
            return result;
        }
 
