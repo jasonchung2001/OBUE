@@ -515,6 +515,7 @@ namespace OpenBVEMigration.Communication
                     "[IPC DEBUG] Sending request: " + json);
 
                 writer.WriteLine(json);
+                writer.Flush();
 
                 Console.WriteLine(
                     "[IPC DEBUG] Request sent. Waiting for OpenBVE response...");
