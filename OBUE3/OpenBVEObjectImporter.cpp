@@ -497,6 +497,8 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
         // Start a new snapshot only when no other snapshot is being processed.
         if (!bSnapshotProcessingActive)
         {
+            const double SnapshotActivationStartSeconds = FPlatformTime::Seconds();
+
             // Give scenery snapshots priority.
             if (IpcActor->StaticObjectSnapshotReceived &&
                 IpcActor->StaticObjectSnapshotRevision != LastProcessedSnapshotRevision &&
@@ -528,6 +530,18 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                     Display,
                     TEXT("[OpenBVE Objects] Started train snapshot revision %d."),
                     ActiveSnapshotRevision);
+            }
+
+            if (bSnapshotProcessingActive)
+            {
+                UE_LOG(
+                    LogTemp,
+                    Display,
+                    TEXT("[OpenBVE PERF] SNAPSHOT ACTIVATE | %s | Revision: %d | JSON: %d characters | Move: %.3f ms"),
+                    bActiveSnapshotIsTrain ? TEXT("TRAIN") : TEXT("SCENERY"),
+                    ActiveSnapshotRevision,
+                    ActiveSnapshotJson.Len(),
+                    (FPlatformTime::Seconds() - SnapshotActivationStartSeconds) * 1000.0);
             }
         }
 
