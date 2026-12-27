@@ -68,6 +68,9 @@ public:
     TObjectPtr<UMaterialInterface> TranslucentMaterialTemplate = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> TranslucentUnlitMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
     TObjectPtr<UMaterialInterface> MaskedDitherMaterialTemplate = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
