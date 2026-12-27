@@ -262,6 +262,27 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
     const double ImporterTickStartSeconds = FPlatformTime::Seconds();
     Super::Tick(DeltaTime);
 
+    // Low-frequency heartbeat to distinguish an inactive importer from a
+    // snapshot-dispatch problem. Keep this outside all import/IPC gates.
+    static double LastImporterHeartbeatSeconds = 0.0;
+    const double ImporterNowSeconds = FPlatformTime::Seconds();
+    if (ImporterNowSeconds - LastImporterHeartbeatSeconds >= 5.0)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE Importer Heartbeat] Tick active | AutoImport=%s | IPCValid=%s | StaticReceived=%s | StaticRevision=%d | TrainReceived=%s | TrainRevision=%d | SnapshotActive=%s | ActiveIsTrain=%s"),
+            bImportAutomatically ? TEXT("true") : TEXT("false"),
+            IsValid(IpcActor) ? TEXT("true") : TEXT("false"),
+            IsValid(IpcActor) && IpcActor->StaticObjectSnapshotReceived ? TEXT("true") : TEXT("false"),
+            IsValid(IpcActor) ? IpcActor->StaticObjectSnapshotRevision : INDEX_NONE,
+            IsValid(IpcActor) && IpcActor->TrainObjectSnapshotReceived ? TEXT("true") : TEXT("false"),
+            IsValid(IpcActor) ? IpcActor->TrainObjectSnapshotRevision : INDEX_NONE,
+            bSnapshotProcessingActive ? TEXT("true") : TEXT("false"),
+            bActiveSnapshotIsTrain ? TEXT("true") : TEXT("false"));
+        LastImporterHeartbeatSeconds = ImporterNowSeconds;
+    }
+
     // Hide train exterior objects in interior camera modes.
     // Show interior train objects only in interior camera modes,
 // and exterior train objects only in exterior camera modes.
