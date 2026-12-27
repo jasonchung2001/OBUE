@@ -9,6 +9,7 @@
 #include "Containers/Queue.h"
 
 #include <cstring>
+#include <atomic>
 
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
@@ -35,7 +36,7 @@ public:
         double LastSnapshotRequestTime = FPlatformTime::Seconds();
         double LastTextureTelemetryTime = FPlatformTime::Seconds();
         int64 TotalTextureRequestsSent = 0;
-        int64 TotalTextureResponseBytes = 0;
+        int64 TotalTextureResponseCharacters = 0;
 
 
         while (!bStopRequested)
@@ -175,7 +176,7 @@ public:
             // until the texture queue has drained.
             constexpr int32 MaxTextureRequestsPerCycle = 8;
             int32 TextureRequestsThisCycle = 0;
-            int64 TextureResponseBytesThisCycle = 0;
+            int64 TextureResponseCharactersThisCycle = 0;
             const double TextureBatchStartSeconds = FPlatformTime::Seconds();
             FString TextureRequest;
 
@@ -193,10 +194,8 @@ public:
                     TextureResponseQueue.Enqueue(TextureResponse);
                     ++TextureRequestsThisCycle;
                     ++TotalTextureRequestsSent;
-                    TextureResponseBytesThisCycle +=
-                        static_cast<int64>(TextureResponse.Len()) * sizeof(TCHAR);
-                    TotalTextureResponseBytes +=
-                        static_cast<int64>(TextureResponse.Len()) * sizeof(TCHAR);
+                    TextureResponseCharactersThisCycle += TextureResponse.Len();
+                    TotalTextureResponseCharacters += TextureResponse.Len();
                 }
                 else
                 {
@@ -291,13 +290,13 @@ public:
                 UE_LOG(
                     LogTemp,
                     Display,
-                    TEXT("[OpenBVE IPC PERF] Texture queue: %d | Sent total: %lld | Response bytes total: %lld | Last batch: %d requests / %.1f ms / %lld bytes | State request: %.1f ms | Train snapshot deferred: %d"),
+                    TEXT("[OpenBVE IPC PERF] Texture queue: %d | Sent total: %lld | Response characters total: %lld | Last batch: %d requests / %.1f ms / %lld characters | State request: %.1f ms | Train snapshot deferred: %d"),
                     QueuedTextureRequests,
                     TotalTextureRequestsSent,
-                    TotalTextureResponseBytes,
+                    TotalTextureResponseCharacters,
                     TextureRequestsThisCycle,
                     TextureBatchMs,
-                    TextureResponseBytesThisCycle,
+                    TextureResponseCharactersThisCycle,
                     StateRequestMs,
                     bTrainSnapshotDeferred ? 1 : 0
                 );
@@ -349,8 +348,8 @@ public:
         );
         
 
-        TextureRequestQueue.Enqueue(Request);
         TextureRequestsQueuedCount.fetch_add(1, std::memory_order_relaxed);
+        TextureRequestQueue.Enqueue(Request);
     }
     void QueueSetHandles(
         int32 Power,
