@@ -127,6 +127,7 @@ private:
         int32 TransparentPixelCount = 0;
         int32 SemiTransparentPixelCount = 0;
         int32 OpaquePixelCount = 0;
+        double DecodeMs = 0.0;
         bool bNeedsFallback = false;
         bool bDecodeFailed = false;
     };
@@ -140,6 +141,22 @@ private:
     TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> CompletedTextureDecodeQueue;
     TSet<FString> PendingTextureDecodeIds;
     int32 ActiveTextureDecodeJobs = 0;
+    FThreadSafeCounter CompletedTextureResultsPending;
+
+    // Rolling texture pipeline telemetry (game-thread owned).
+    double LastTexturePipelineTelemetryTime = 0.0;
+    int64 TextureDecodeCompletionsTotal = 0;
+    int64 TexturesCreatedTotal = 0;
+    int64 TextureBytesCreatedTotal = 0;
+    double TextureDecodeMsTotal = 0.0;
+    double TextureDecodeMsMax = 0.0;
+    double TextureCreateMsTotal = 0.0;
+    double TextureCreateMsMax = 0.0;
+    int32 TextureDecodeCompletionsSinceTelemetry = 0;
+    int32 TexturesCreatedSinceTelemetry = 0;
+    int64 TextureBytesCreatedSinceTelemetry = 0;
+    double TextureDecodeMsSinceTelemetry = 0.0;
+    double TextureCreateMsSinceTelemetry = 0.0;
 
     TMap<FString, FOpenBVETexturePixels> DecodedTextures;
 
