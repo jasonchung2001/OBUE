@@ -2586,6 +2586,19 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             UE_LOG(
                 LogTemp,
                 Display,
+                TEXT("[OpenBVE PERF] %s BUILD TICK STAGES | Geometry: %.2f ms | Component create/register: %.2f ms (%d) | Mesh sections: %.2f ms (%d) | Material processing: %.2f ms (%d sections)"),
+                bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+                MeshGeometryConversionSeconds * 1000.0,
+                ComponentCreationSeconds * 1000.0,
+                NewProceduralComponents,
+                MeshSectionCreationSeconds * 1000.0,
+                CreatedMeshSections,
+                MaterialSetupSeconds * 1000.0,
+                MaterialSectionsProcessed);
+
+            UE_LOG(
+                LogTemp,
+                Display,
                 TEXT("[OpenBVE PERF] %s BUILD YIELDED | New components this tick: %d | Registered instances: %d | Elapsed: %.2f ms"),
                 bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
                 NewProceduralComponents,
@@ -2704,7 +2717,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     UE_LOG(
         LogTemp,
         Display,
-        TEXT("[OpenBVE PERF] %s | Geometry/materials/components: %.1f ms | Instances: %d | Meshes: %d"),
+        TEXT("[OpenBVE PERF] %s FINAL BUILD TICK: %.1f ms | Registered instances: %d | Meshes: %d"),
         bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
         SnapshotBuildMs,
         ImportedInstanceCount,
@@ -2713,7 +2726,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     UE_LOG(
         LogTemp,
         Display,
-        TEXT("[OpenBVE PERF] %s BUILD STAGES | Geometry conversion: %.2f ms | Component create/register: %.2f ms (%d) | Mesh sections: %.2f ms (%d) | Material processing: %.2f ms (%d sections)"),
+        TEXT("[OpenBVE PERF] %s FINAL BUILD TICK STAGES | Geometry conversion: %.2f ms | Component create/register: %.2f ms (%d) | Mesh sections: %.2f ms (%d) | Material processing: %.2f ms (%d sections)"),
         bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
         MeshGeometryConversionSeconds * 1000.0,
         ComponentCreationSeconds * 1000.0,
