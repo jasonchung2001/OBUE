@@ -1375,6 +1375,32 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     int32 CreatedMeshSections = 0;
     int32 MaterialSectionsProcessed = 0;
 
+    // Keep the complete target ID set available even when construction yields
+    // partway through the instance loop. Cleanup must only run after every
+    // instance has had a chance to be updated or created.
+    for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
+    {
+        if (!InstanceValue.IsValid() || InstanceValue->Type != EJson::Object)
+        {
+            continue;
+        }
+
+        const TSharedPtr<FJsonObject> Instance = InstanceValue->AsObject();
+        double InstanceIdNumber = INDEX_NONE;
+        if (Instance.IsValid() &&
+            Instance->TryGetNumberField(TEXT("instanceId"), InstanceIdNumber))
+        {
+            SnapshotInstanceIds.Add(static_cast<int32>(InstanceIdNumber));
+        }
+    }
+
+    // Bound the number and elapsed time of newly-created components per
+    // game-thread tick. Existing components are still updated in the same
+    // pass; restarting from the beginning is safe because created components
+    // are found in TargetComponentsByInstanceId and skipped on later ticks.
+    constexpr int32 MaxNewComponentsPerTick = 6;
+    constexpr double MaxSnapshotBuildMsPerTick = 6.0;
+
     for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
     {
         if (!InstanceValue.IsValid() || InstanceValue->Type != EJson::Object)
@@ -2548,6 +2574,28 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         ++DebugCreatedComponent;
         ++ImportedInstanceCount;
+
+        const double BuildElapsedMs =
+            (FPlatformTime::Seconds() - SnapshotBuildStartSeconds) * 1000.0;
+        if (NewProceduralComponents >= MaxNewComponentsPerTick ||
+            BuildElapsedMs >= MaxSnapshotBuildMsPerTick)
+        {
+            ImportedInstanceCount = TargetComponentsByInstanceId.Num();
+            ImportedMeshCount = MeshesById.Num();
+
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE PERF] %s BUILD YIELDED | New components this tick: %d | Registered instances: %d | Elapsed: %.2f ms"),
+                bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+                NewProceduralComponents,
+                ImportedInstanceCount,
+                BuildElapsedMs);
+
+            // Do not remove stale components, mark the revision complete, or
+            // release the parsed snapshot until a later tick finishes the loop.
+            return;
+        }
     }
 
     TArray<int32> RemovedInstanceIds;
