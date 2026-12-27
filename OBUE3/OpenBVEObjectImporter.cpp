@@ -273,6 +273,24 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
     const double ImporterTickStartSeconds = FPlatformTime::Seconds();
     Super::Tick(DeltaTime);
 
+    if (IsValid(IpcActor) && IpcActor->SessionGeneration > 0 &&
+        LastObservedIpcSessionGeneration != IpcActor->SessionGeneration)
+    {
+        const int64 PreviousSession = LastObservedIpcSessionGeneration;
+        LastObservedIpcSessionGeneration = IpcActor->SessionGeneration;
+        UE_LOG(LogTemp, Warning,
+            TEXT("[OpenBVE Objects] IPC session changed (%lld -> %lld); clearing imported state."),
+            PreviousSession, LastObservedIpcSessionGeneration);
+
+        IpcActor->StaticObjectSnapshotJson.Reset();
+        IpcActor->TrainObjectSnapshotJson.Reset();
+        IpcActor->StaticObjectSnapshotReceived = false;
+        IpcActor->TrainObjectSnapshotReceived = false;
+        IpcActor->StaticObjectSnapshotRevision = 0;
+        IpcActor->TrainObjectSnapshotRevision = 0;
+        ClearImportedObjects();
+    }
+
     // Low-frequency heartbeat to distinguish an inactive importer from a
     // snapshot-dispatch problem. Keep this outside all import/IPC gates.
     static double LastImporterHeartbeatSeconds = 0.0;
@@ -693,7 +711,13 @@ FVector AOpenBVEObjectImporter::ConvertOpenBVENormal(const FVector& Value) const
 
 void AOpenBVEObjectImporter::ClearImportedObjects()
 {
-    // Clear scenery components
+    // Advance the importer epoch so any in-flight JSON parse completion is ignored.
+    ++ImporterSessionGeneration;
+    bSnapshotJsonParseInProgress = false;
+    bPendingJsonParseIsTrain = false;
+    PendingJsonParseRevision = INDEX_NONE;
+
+    // Destroy components before clearing the collections that own their references.
     for (UProceduralMeshComponent* Component : ImportedComponents)
     {
         if (IsValid(Component))
@@ -701,12 +725,6 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
             Component->DestroyComponent();
         }
     }
-
-    ImportedTrainComponents.Reset();
-    ImportedTrainInteriorComponents.Reset();
-    ImportedTrainComponentsByInstanceId.Reset();
-
-    // Clear train exterior components
     for (UProceduralMeshComponent* Component : ImportedTrainComponents)
     {
         if (IsValid(Component))
@@ -715,25 +733,60 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
         }
     }
 
+    ImportedComponents.Reset();
+    ImportedComponentsByInstanceId.Reset();
     ImportedTrainComponents.Reset();
+    ImportedTrainInteriorComponents.Reset();
     ImportedTrainComponentsByInstanceId.Reset();
 
-    // Reset counters and revisions
-    ImportedInstanceCount = 0;
-    ImportedMeshCount = 0;
+    CachedSceneryRoot.Reset();
+    CachedTrainRoot.Reset();
+    CachedMeshDefinitions.Reset();
+    CachedSceneryRevision = INDEX_NONE;
+    CachedTrainRevision = INDEX_NONE;
+    CachedSnapshotJsonLength = 0;
+
+    bSnapshotProcessingActive = false;
+    bActiveSnapshotIsTrain = false;
+    ActiveSnapshotRevision = INDEX_NONE;
+    ActiveSnapshotJson.Reset();
     bHasImportedSnapshot = false;
-    bPreparedTextureWaitCacheValid = false;
-    PreparedRequiredTextureIds.Reset();
     ActiveSnapshotBuildRevision = INDEX_NONE;
     ActiveSnapshotInstanceCursor = 0;
     ActiveSnapshotBuildInstanceIds.Reset();
     ActiveSnapshotBuildCache.Reset();
-    QueuedTextureRequestIds.Reset();
-    TextureRequestLastSentSeconds.Reset();
+    bPreparedTextureWaitCacheValid = false;
+    bPreparedTextureWaitIsTrain = false;
+    PreparedTextureWaitRevision = INDEX_NONE;
+    PreparedRequiredTextureIds.Reset();
 
+    // Old decode jobs retain the old queue/counter; their results cannot enter
+    // the replacement queue created for the new session.
+    PendingTextureResponseQueue.Empty();
+    CompletedTextureDecodeQueue =
+        MakeShared<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe>();
+    CompletedTextureResultsPending =
+        MakeShared<FThreadSafeCounter, ESPMode::ThreadSafe>();
+    ActiveTextureDecodeJobs = 0;
+    PendingTextureDecodeIds.Reset();
+    FallbackTextureRequestedIds.Reset();
+
+    DecodedTextures.Reset();
+    CreatedTextures.Reset();
+    PendingTextureMaterials.Reset();
+    PendingNightTextureMaterials.Reset();
+    PendingNightTextureFallbackMaterials.Reset();
+
+    TextureRequestLastSentSeconds.Reset();
+    QueuedTextureRequestIds.Reset();
+    TextureRequestAttempts.Reset();
+    TextureRequestsRequirePixels.Reset();
+    FailedTextureIds.Reset();
+
+    ImportedInstanceCount = 0;
+    ImportedMeshCount = 0;
     LastProcessedSnapshotRevision = INDEX_NONE;
     LastProcessedTrainSnapshotRevision = INDEX_NONE;
-    CachedSnapshotJsonLength = 0;
 }
 
 void AOpenBVEObjectImporter::ImportSnapshot()
@@ -841,6 +894,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         PendingJsonParseRevision = CurrentRevision;
 
         const TWeakObjectPtr<AOpenBVEObjectImporter> WeakThis(this);
+        const uint64 ParseSessionGeneration = ImporterSessionGeneration;
         const int32 JsonLength = SnapshotJson->Len();
         CachedSnapshotJsonLength = JsonLength;
 
@@ -852,6 +906,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             JsonToParse = MoveTemp(JsonToParse),
             bTrainSnapshot,
             CurrentRevision,
+            ParseSessionGeneration,
             JsonLength]()
             {
                 const double JsonParseStartSeconds = FPlatformTime::Seconds();
@@ -882,6 +937,12 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                         }
 
                         AOpenBVEObjectImporter* Importer = WeakThis.Get();
+
+                        // Ignore a completion from an earlier IPC session.
+                        if (Importer->ImporterSessionGeneration != ParseSessionGeneration)
+                        {
+                            return;
+                        }
 
                         // Ignore a completion that no longer matches the active parse.
                         if (!Importer->bSnapshotJsonParseInProgress ||
