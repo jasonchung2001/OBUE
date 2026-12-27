@@ -111,6 +111,13 @@ private:
     int32 PreparedTextureWaitRevision = INDEX_NONE;
     TSet<FString> PreparedRequiredTextureIds;
 
+    // Persistent cursor and target IDs let large snapshots resume exactly
+    // where the previous game-thread tick stopped.
+    int32 ActiveSnapshotBuildRevision = INDEX_NONE;
+    bool bActiveSnapshotBuildIsTrain = false;
+    int32 ActiveSnapshotInstanceCursor = 0;
+    TSet<int32> ActiveSnapshotBuildInstanceIds;
+
     int32 CachedSceneryRevision = INDEX_NONE;
     int32 CachedTrainRevision = INDEX_NONE;
 
@@ -184,6 +191,7 @@ private:
     // Texture request lifecycle: requests are retried if no response arrives,
     // and permanently failed IDs are allowed to import without their texture.
     TMap<FString, double> TextureRequestLastSentSeconds;
+    TSet<FString> QueuedTextureRequestIds;
     TMap<FString, int32> TextureRequestAttempts;
     TSet<FString> TextureRequestsRequirePixels;
     TSet<FString> FailedTextureIds;
