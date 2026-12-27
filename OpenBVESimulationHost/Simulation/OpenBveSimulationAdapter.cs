@@ -15,7 +15,13 @@ namespace OpenBVESimulationHost.Simulation
         public CameraState Camera { get; private set; }
 
         private long sequence;
+        private long sessionGeneration;
         private bool disposed;
+
+        public long SessionGeneration
+        {
+            get { return sessionGeneration; }
+        }
 
         public OpenBveSimulationAdapter()
         {
