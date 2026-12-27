@@ -189,8 +189,16 @@ public:
 
                 const bool bTextureQueueHasPendingRequests =
                     TextureRequestsQueuedCount.load(std::memory_order_relaxed) > 0;
+                // Do not queue another train snapshot while the previous
+                // scenery/train snapshot is awaiting handoff or import. This
+                // prevents redundant full snapshots from accumulating in the
+                // worker queue while the importer is busy.
+                const bool bSnapshotImportActive = SnapshotImportInProgress &&
+                    SnapshotImportInProgress->load(std::memory_order_acquire);
                 const bool bTrainSnapshotDeferred =
-                    TextureRequestsThisCycle > 0 || bTextureQueueHasPendingRequests;
+                    TextureRequestsThisCycle > 0 ||
+                    bTextureQueueHasPendingRequests ||
+                    bSnapshotImportActive;
                 const double CurrentTime = FPlatformTime::Seconds();
 
                 if (!bTrainSnapshotDeferred && CurrentTime - LastSnapshotRequestTime >= 1.0)
