@@ -876,13 +876,21 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                             Importer->CachedSceneryRevision = CurrentRevision;
                         }
 
+                        const double JsonMiB =
+                            static_cast<double>(JsonLength) * sizeof(TCHAR) /
+                            (1024.0 * 1024.0);
+                        const double ParseMiBPerSecond =
+                            JsonParseMs > 0.0 ? JsonMiB / (JsonParseMs / 1000.0) : 0.0;
+
                         UE_LOG(
                             LogTemp,
                             Display,
-                            TEXT("[OpenBVE PERF] %s | Background JSON parse: %.1f ms | JSON: %d characters"),
+                            TEXT("[OpenBVE PERF] %s | Background JSON parse: %.1f ms | JSON: %d characters / %.2f MiB | Parse throughput: %.2f MiB/s"),
                             bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
                             JsonParseMs,
-                            JsonLength);
+                            JsonLength,
+                            JsonMiB,
+                            ParseMiBPerSecond);
                     });
             });
 
