@@ -181,8 +181,17 @@ private:
         const FString& TextureId,
         const FOpenBVETexturePixels& Pixels);
 
-    TSet<FString> RequestedTextureIds;
-    TSet<FString> FallbackTextureRequestedIds;
+    // Texture request lifecycle: requests are retried if no response arrives,
+    // and permanently failed IDs are allowed to import without their texture.
+    TMap<FString, double> TextureRequestLastSentSeconds;
+    TMap<FString, int32> TextureRequestAttempts;
+    TSet<FString> FailedTextureIds;
+    static constexpr double TextureRequestTimeoutSeconds = 10.0;
+    static constexpr int32 MaxTextureRequestAttempts = 3;
+
+    void RequestTextureWithRecovery(
+        const FString& TextureId,
+        bool bIncludePixels = false);
 
     bool ParseTextureResponse(const FString& ResponseText);
 
