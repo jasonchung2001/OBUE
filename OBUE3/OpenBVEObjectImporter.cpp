@@ -924,6 +924,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                      bParseSucceeded,
                      bTrainSnapshot,
                      CurrentRevision,
+                     ParseSessionGeneration,
                      JsonParseMs,
                     JsonLength]() mutable
                     {
