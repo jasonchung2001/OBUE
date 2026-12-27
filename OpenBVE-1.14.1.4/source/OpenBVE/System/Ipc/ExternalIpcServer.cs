@@ -991,8 +991,10 @@ namespace OpenBve
 
 			if (request.Type == "ping")
 			{
+				LogSnapshotDiagnostics("[IPC REGISTRY] PING before reset | Meshes=" + MeshIds.Count + " | NextMeshId=" + NextMeshId);
 				ResetMeshRegistry();
 				ResetTextureRegistry();
+				LogSnapshotDiagnostics("[IPC REGISTRY] PING after reset | Meshes=" + MeshIds.Count + " | NextMeshId=" + NextMeshId);
 				return new IpcResponse
 				{
 					Type = "pong",
@@ -1054,15 +1056,18 @@ namespace OpenBve
 
 			if (request.Type == "getStaticObjectSnapshot")
 			{
+				LogSnapshotDiagnostics("[IPC REGISTRY] SCENERY request before build | Meshes=" + MeshIds.Count + " | NextMeshId=" + NextMeshId);
+				StaticObjectSnapshot snapshot = Program.Renderer == null
+					? null
+					: BuildObjectSnapshot(Program.Renderer.StaticObjectStates, true);
+				LogSnapshotDiagnostics("[IPC REGISTRY] SCENERY request after build | Meshes=" + MeshIds.Count + " | NextMeshId=" + NextMeshId +
+					" | Definitions=" + (snapshot == null || snapshot.MeshDefinitions == null ? -1 : snapshot.MeshDefinitions.Count) +
+					" | Instances=" + (snapshot == null || snapshot.Instances == null ? -1 : snapshot.Instances.Count));
 				return new IpcResponse
 				{
 					Type = "staticObjectSnapshot",
 					Status = Program.Renderer == null ? "unavailable" : "ok",
-					StaticObjects = Program.Renderer == null
-						? null
-						: BuildObjectSnapshot(
-							Program.Renderer.StaticObjectStates,
-							true)
+					StaticObjects = snapshot
 				};
 			}
 
@@ -1879,6 +1884,10 @@ namespace OpenBve
 			int materialCount = 0;
 			int texturedMaterialCount = 0;
 			int alphaDisabledMaterialCount = 0;
+			int meshLookupDiagnostics = 0;
+
+			LogSnapshotDiagnostics("[IPC REGISTRY] BUILD START | Type=" + result.Type +
+				" | RegistryMeshes=" + MeshIds.Count + " | NextMeshId=" + NextMeshId);
 
 			foreach (ObjectState state in states)
 			{
@@ -1898,7 +1907,17 @@ namespace OpenBve
 				StaticObject prototype = state.Prototype;
 int meshId;
 
-				if (!MeshIds.TryGetValue(prototype, out meshId))
+				bool meshFound = MeshIds.TryGetValue(prototype, out meshId);
+				if (meshLookupDiagnostics < 5)
+				{
+					LogSnapshotDiagnostics("[IPC REGISTRY] " + result.Type +
+						" instance=" + currentInstanceId +
+						" | MeshLookup=" + (meshFound ? "HIT" : "MISS") +
+						" | MeshId=" + (meshFound ? meshId : NextMeshId) +
+						" | RegistryMeshes=" + MeshIds.Count);
+					meshLookupDiagnostics++;
+				}
+				if (!meshFound)
 				{
 					meshId = NextMeshId++;
 					MeshIds.Add(prototype, meshId);
@@ -2021,6 +2040,8 @@ IsInterior =
            }
 
            LogSnapshotDiagnostics("[IPC SNAPSHOT BUILD] " + result.Type + " | Meshes=" + result.MeshDefinitions.Count + " | Instances=" + result.Instances.Count + " | Matrices=" + matrixCount + " | NonFiniteMatrices=" + invalidMatrixCount + " | Materials=" + materialCount + " | TexturedMaterials=" + texturedMaterialCount + " | DisableTextureAlpha=" + alphaDisabledMaterialCount);
+           LogSnapshotDiagnostics("[IPC REGISTRY] BUILD END | Type=" + result.Type +
+               " | RegistryMeshes=" + MeshIds.Count + " | NextMeshId=" + NextMeshId);
            return result;
        }
 
