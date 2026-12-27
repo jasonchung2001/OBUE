@@ -1742,10 +1742,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     // Additive materials retain their dedicated blend-mode template.
                     ParentMaterial = AdditiveMaterialTemplate.Get();
                 }
-                else if (bTrainSnapshot)
+                else if (bTrainSnapshot && !NighttimeTextureId.IsEmpty())
                 {
-                    // Train materials are unlit regardless of their OpenBVE emissive flag.
-                    // Keep alpha handling by selecting the matching unlit variant.
+                    // Train faces with a nighttime texture use unlit shading so
+                    // their daytime/nighttime texture appearance is not affected
+                    // by scene lighting or received shadows.
                     if (bHasMaterialAlpha &&
                         IsValid(TranslucentUnlitMaterialTemplate))
                     {
@@ -1761,6 +1762,26 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                         ParentMaterial = UnlitMaterialTemplate.Get();
                     }
                     else if (bUseTextureAlpha &&
+                        IsValid(MaskedDitherMaterialTemplate))
+                    {
+                        ParentMaterial = MaskedDitherMaterialTemplate.Get();
+                    }
+                    else if ((bHasMaterialAlpha || bUseTextureAlpha) &&
+                        IsValid(TranslucentMaterialTemplate))
+                    {
+                        ParentMaterial = TranslucentMaterialTemplate.Get();
+                    }
+                    else if (IsValid(TexturedMaterialTemplate))
+                    {
+                        ParentMaterial = TexturedMaterialTemplate.Get();
+                    }
+                }
+                else if (bTrainSnapshot)
+                {
+                    // Train faces without a nighttime texture remain lit and
+                    // can receive scene lighting and shadows, even if emissive
+                    // metadata is present on the OpenBVE material.
+                    if (bUseTextureAlpha &&
                         IsValid(MaskedDitherMaterialTemplate))
                     {
                         ParentMaterial = MaskedDitherMaterialTemplate.Get();
@@ -1827,9 +1848,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 UE_LOG(
                     LogTemp,
                     Display,
-                    TEXT("[OpenBVE Material Selection] Mesh %d | Material %d | Emissive: %s | TextureAlpha: %s | MaterialAlpha: %s | Template: %s"),
+                    TEXT("[OpenBVE Material Selection] Mesh %d | Material %d | Train: %s | NightTexture: %s | Emissive: %s | TextureAlpha: %s | MaterialAlpha: %s | Template: %s"),
                     static_cast<int32>(MeshIdNumber),
                     MaterialIndex,
+                    bTrainSnapshot ? TEXT("true") : TEXT("false"),
+                    NighttimeTextureId.IsEmpty() ? TEXT("false") : TEXT("true"),
                     bIsEmissive ? TEXT("true") : TEXT("false"),
                     bUseTextureAlpha ? TEXT("true") : TEXT("false"),
                     bHasMaterialAlpha ? TEXT("true") : TEXT("false"),
