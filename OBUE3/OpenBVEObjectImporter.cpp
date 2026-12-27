@@ -679,6 +679,11 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
     bHasImportedSnapshot = false;
     bPreparedTextureWaitCacheValid = false;
     PreparedRequiredTextureIds.Reset();
+    ActiveSnapshotBuildRevision = INDEX_NONE;
+    ActiveSnapshotInstanceCursor = 0;
+    ActiveSnapshotBuildInstanceIds.Reset();
+    QueuedTextureRequestIds.Reset();
+    TextureRequestLastSentSeconds.Reset();
 
     LastProcessedSnapshotRevision = INDEX_NONE;
     LastProcessedTrainSnapshotRevision = INDEX_NONE;
@@ -1375,34 +1380,78 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     int32 CreatedMeshSections = 0;
     int32 MaterialSectionsProcessed = 0;
 
-    // Keep the complete target ID set available even when construction yields
-    // partway through the instance loop. Cleanup must only run after every
-    // instance has had a chance to be updated or created.
-    for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
+    // Initialize persistent build state once for this snapshot revision.
+    // The complete target ID set is retained until final cleanup.
+    if (ActiveSnapshotBuildRevision != CurrentRevision ||
+        bActiveSnapshotBuildIsTrain != bTrainSnapshot)
     {
-        if (!InstanceValue.IsValid() || InstanceValue->Type != EJson::Object)
-        {
-            continue;
-        }
+        ActiveSnapshotBuildRevision = CurrentRevision;
+        bActiveSnapshotBuildIsTrain = bTrainSnapshot;
+        ActiveSnapshotInstanceCursor = 0;
+        ActiveSnapshotBuildInstanceIds.Reset();
 
-        const TSharedPtr<FJsonObject> Instance = InstanceValue->AsObject();
-        double InstanceIdNumber = INDEX_NONE;
-        if (Instance.IsValid() &&
-            Instance->TryGetNumberField(TEXT("instanceId"), InstanceIdNumber))
+        for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
         {
-            SnapshotInstanceIds.Add(static_cast<int32>(InstanceIdNumber));
+            if (!InstanceValue.IsValid() || InstanceValue->Type != EJson::Object)
+            {
+                continue;
+            }
+
+            const TSharedPtr<FJsonObject> Instance = InstanceValue->AsObject();
+            double InstanceIdNumber = INDEX_NONE;
+            if (Instance.IsValid() &&
+                Instance->TryGetNumberField(TEXT("instanceId"), InstanceIdNumber))
+            {
+                ActiveSnapshotBuildInstanceIds.Add(static_cast<int32>(InstanceIdNumber));
+            }
         }
     }
 
-    // Bound the number and elapsed time of newly-created components per
-    // game-thread tick. Existing components are still updated in the same
-    // pass; restarting from the beginning is safe because created components
-    // are found in TargetComponentsByInstanceId and skipped on later ticks.
+    TSet<int32>& SnapshotInstanceIds = ActiveSnapshotBuildInstanceIds;
+
+    // Resume at the first unprocessed instance on each tick. Check the budget
+    // between instances so both creation and existing-component updates yield.
     constexpr int32 MaxNewComponentsPerTick = 6;
     constexpr double MaxSnapshotBuildMsPerTick = 6.0;
 
-    for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
+    while (ActiveSnapshotInstanceCursor < InstanceArray->Num())
     {
+        const double BuildElapsedBeforeInstanceMs =
+            (FPlatformTime::Seconds() - SnapshotBuildStartSeconds) * 1000.0;
+        if (NewProceduralComponents >= MaxNewComponentsPerTick ||
+            BuildElapsedBeforeInstanceMs >= MaxSnapshotBuildMsPerTick)
+        {
+            ImportedInstanceCount = TargetComponentsByInstanceId.Num();
+            ImportedMeshCount = MeshesById.Num();
+
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE PERF] %s BUILD TICK STAGES | Geometry: %.2f ms | Component create/register: %.2f ms (%d) | Mesh sections: %.2f ms (%d) | Material processing: %.2f ms (%d sections)"),
+                bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+                MeshGeometryConversionSeconds * 1000.0,
+                ComponentCreationSeconds * 1000.0,
+                NewProceduralComponents,
+                MeshSectionCreationSeconds * 1000.0,
+                CreatedMeshSections,
+                MaterialSetupSeconds * 1000.0,
+                MaterialSectionsProcessed);
+
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE PERF] %s BUILD YIELDED | Next instance: %d/%d | New components this tick: %d | Registered instances: %d | Elapsed: %.2f ms"),
+                bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+                ActiveSnapshotInstanceCursor,
+                InstanceArray->Num(),
+                NewProceduralComponents,
+                ImportedInstanceCount,
+                BuildElapsedBeforeInstanceMs);
+            return;
+        }
+
+        const TSharedPtr<FJsonValue>& InstanceValue =
+            (*InstanceArray)[ActiveSnapshotInstanceCursor++];
         if (!InstanceValue.IsValid() || InstanceValue->Type != EJson::Object)
         {
             continue;
@@ -2575,40 +2624,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         ++DebugCreatedComponent;
         ++ImportedInstanceCount;
 
-        const double BuildElapsedMs =
-            (FPlatformTime::Seconds() - SnapshotBuildStartSeconds) * 1000.0;
-        if (NewProceduralComponents >= MaxNewComponentsPerTick ||
-            BuildElapsedMs >= MaxSnapshotBuildMsPerTick)
-        {
-            ImportedInstanceCount = TargetComponentsByInstanceId.Num();
-            ImportedMeshCount = MeshesById.Num();
-
-            UE_LOG(
-                LogTemp,
-                Display,
-                TEXT("[OpenBVE PERF] %s BUILD TICK STAGES | Geometry: %.2f ms | Component create/register: %.2f ms (%d) | Mesh sections: %.2f ms (%d) | Material processing: %.2f ms (%d sections)"),
-                bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
-                MeshGeometryConversionSeconds * 1000.0,
-                ComponentCreationSeconds * 1000.0,
-                NewProceduralComponents,
-                MeshSectionCreationSeconds * 1000.0,
-                CreatedMeshSections,
-                MaterialSetupSeconds * 1000.0,
-                MaterialSectionsProcessed);
-
-            UE_LOG(
-                LogTemp,
-                Display,
-                TEXT("[OpenBVE PERF] %s BUILD YIELDED | New components this tick: %d | Registered instances: %d | Elapsed: %.2f ms"),
-                bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
-                NewProceduralComponents,
-                ImportedInstanceCount,
-                BuildElapsedMs);
-
-            // Do not remove stale components, mark the revision complete, or
-            // release the parsed snapshot until a later tick finishes the loop.
-            return;
-        }
     }
 
     TArray<int32> RemovedInstanceIds;
@@ -2738,6 +2753,9 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     // Release the parsed JSON after the snapshot has been imported.
     CachedRoot.Reset();
     CachedRevision = INDEX_NONE;
+    ActiveSnapshotBuildRevision = INDEX_NONE;
+    ActiveSnapshotInstanceCursor = 0;
+    ActiveSnapshotBuildInstanceIds.Reset();
    
     }
     void AOpenBVEObjectImporter::RequestTextureWithRecovery(
@@ -2760,6 +2778,13 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         const bool bRequestPixels =
             bIncludePixels || TextureRequestsRequirePixels.Contains(TextureId);
 
+        // A queued request has no response deadline yet. The IPC worker
+        // reports the actual dispatch point immediately before writing it.
+        if (QueuedTextureRequestIds.Contains(TextureId))
+        {
+            return;
+        }
+
         const double NowSeconds = FPlatformTime::Seconds();
         if (const double* LastSent = TextureRequestLastSentSeconds.Find(TextureId))
         {
@@ -2773,7 +2798,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             UE_LOG(
                 LogTemp,
                 Warning,
-                TEXT("[OpenBVE Textures] Request timed out after %.1f seconds; retrying: %s"),
+                TEXT("[OpenBVE Textures] Response timed out %.1f seconds after dispatch; retrying: %s"),
                 ElapsedSeconds,
                 *TextureId);
         }
@@ -2792,7 +2817,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         }
 
         ++Attempts;
-        TextureRequestLastSentSeconds.Add(TextureId, NowSeconds);
+        QueuedTextureRequestIds.Add(TextureId);
         IpcActor->RequestTexture(TextureId, bRequestPixels);
 
         UE_LOG(
@@ -2886,6 +2911,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         // Receiving a response ends the in-flight wait, even if the remaining
         // payload is malformed. The snapshot retry path can then issue another request.
         TextureRequestLastSentSeconds.Remove(TextureId);
+        QueuedTextureRequestIds.Remove(TextureId);
 
         if (!Texture->TryGetNumberField(TEXT("width"), WidthNumber) ||
             !Texture->TryGetNumberField(TEXT("height"), HeightNumber) ||
@@ -3280,10 +3306,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 TextureCreateTotalMs);
         }
 
-        CreatedTextures.Add(TextureId, NewTexture);
-
-        ApplyTextureToPendingMaterials(TextureId, NewTexture);
-        ApplyNightTextureToPendingMaterials(TextureId, NewTexture);
+        // Pending materials were already bound above, inside the measured
+        // material-binding stage. Do not repeat the potentially large MID loop.
 
         UE_LOG(
             LogTemp,
