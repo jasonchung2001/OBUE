@@ -155,14 +155,26 @@ namespace
         const FString& FilePath,
         TArray<uint8>& OutPixels,
         int32& OutWidth,
-        int32& OutHeight)
+        int32& OutHeight,
+        double& OutFileReadMs,
+        double& OutImageDecodeMs,
+        int64& OutCompressedBytes)
     {
         TArray<uint8> CompressedData;
 
-        if (!FFileHelper::LoadFileToArray(CompressedData, *FilePath))
+        const double FileReadStartSeconds = FPlatformTime::Seconds();
+        const bool bFileLoaded =
+            FFileHelper::LoadFileToArray(CompressedData, *FilePath);
+        OutFileReadMs =
+            (FPlatformTime::Seconds() - FileReadStartSeconds) * 1000.0;
+
+        if (!bFileLoaded)
         {
             return false;
         }
+
+        OutCompressedBytes = CompressedData.Num();
+        const double ImageDecodeStartSeconds = FPlatformTime::Seconds();
 
         const EImageFormat ImageFormat =
             ImageWrapperModule.DetectImageFormat(
@@ -171,6 +183,8 @@ namespace
 
         if (ImageFormat == EImageFormat::Invalid)
         {
+            OutImageDecodeMs =
+                (FPlatformTime::Seconds() - ImageDecodeStartSeconds) * 1000.0;
             return false;
         }
 
@@ -182,6 +196,8 @@ namespace
                 CompressedData.GetData(),
                 CompressedData.Num()))
         {
+            OutImageDecodeMs =
+                (FPlatformTime::Seconds() - ImageDecodeStartSeconds) * 1000.0;
             return false;
         }
 
@@ -189,34 +205,39 @@ namespace
         OutHeight = ImageWrapper->GetHeight();
 
         if (ImageFormat == EImageFormat::BMP)
-{
-    if (!ImageWrapper->GetRaw(
-        ERGBFormat::BGRA,
-        8,
-        OutPixels))
-    {
-        return false;
-    }
+        {
+            if (!ImageWrapper->GetRaw(
+                ERGBFormat::BGRA,
+                8,
+                OutPixels))
+            {
+                OutImageDecodeMs =
+                    (FPlatformTime::Seconds() - ImageDecodeStartSeconds) * 1000.0;
+                return false;
+            }
 
-    // Convert BGRA to RGBA for Unreal texture creation.
-    for (int32 PixelIndex = 0;
-        PixelIndex + 3 < OutPixels.Num();
-        PixelIndex += 4)
-    {
-        Swap(
-            OutPixels[PixelIndex],
-            OutPixels[PixelIndex + 2]);
-    }
+            // Convert BGRA to RGBA for Unreal texture creation.
+            for (int32 PixelIndex = 0;
+                PixelIndex + 3 < OutPixels.Num();
+                PixelIndex += 4)
+            {
+                Swap(
+                    OutPixels[PixelIndex],
+                    OutPixels[PixelIndex + 2]);
+            }
 
-    return true;
-}
+            OutImageDecodeMs =
+                (FPlatformTime::Seconds() - ImageDecodeStartSeconds) * 1000.0;
+            return true;
+        }
 
-        
-
-        return ImageWrapper->GetRaw(
+        const bool bDecoded = ImageWrapper->GetRaw(
             ERGBFormat::RGBA,
             8,
             OutPixels);
+        OutImageDecodeMs =
+            (FPlatformTime::Seconds() - ImageDecodeStartSeconds) * 1000.0;
+        return bDecoded;
     }
 }
 
@@ -2752,7 +2773,10 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                         TexturePath,
                         DirectPixels,
                         DirectWidth,
-                        DirectHeight);
+                        DirectHeight,
+                        Prepared.FileReadMs,
+                        Prepared.ImageDecodeMs,
+                        Prepared.SourceFileBytes);
 
                     if (bLoadedDirectly &&
                         DirectWidth == Prepared.Width &&
@@ -2773,15 +2797,24 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     {
                         Prepared.bNeedsFallback = true;
                     }
-                    else if (!FBase64::Decode(PixelsBase64, DecodedPixels) ||
-                        DecodedPixels.Num() != ExpectedBytes)
+                    else
                     {
-                        Prepared.bDecodeFailed = true;
+                        const double Base64DecodeStartSeconds = FPlatformTime::Seconds();
+                        const bool bBase64Decoded =
+                            FBase64::Decode(PixelsBase64, DecodedPixels);
+                        Prepared.Base64DecodeMs =
+                            (FPlatformTime::Seconds() - Base64DecodeStartSeconds) * 1000.0;
+
+                        if (!bBase64Decoded || DecodedPixels.Num() != ExpectedBytes)
+                        {
+                            Prepared.bDecodeFailed = true;
+                        }
                     }
                 }
 
                 if (!Prepared.bNeedsFallback && !Prepared.bDecodeFailed)
                 {
+                    const double AlphaScanStartSeconds = FPlatformTime::Seconds();
                     for (int32 PixelIndex = 0;
                         PixelIndex + 3 < DecodedPixels.Num();
                         PixelIndex += 4)
@@ -2806,9 +2839,29 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                         Prepared.TransparentPixelCount > 0 ||
                         Prepared.SemiTransparentPixelCount > 0;
                     Prepared.RGBA = MoveTemp(DecodedPixels);
+                    Prepared.AlphaScanMs =
+                        (FPlatformTime::Seconds() - AlphaScanStartSeconds) * 1000.0;
                 }
                 Prepared.DecodeMs =
                     (FPlatformTime::Seconds() - DecodeStartSeconds) * 1000.0;
+
+                if (Prepared.DecodeMs >= 50.0)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[OpenBVE PERF] TEXTURE_DECODE_DETAIL | %s | Path: %s | Dimensions: %dx%d | File: %.2f MiB | File read: %.2f ms | Image decode: %.2f ms | Base64 decode: %.2f ms | Alpha scan: %.2f ms | Total: %.2f ms"),
+                        *TextureId,
+                        *Prepared.TexturePath,
+                        Prepared.Width,
+                        Prepared.Height,
+                        static_cast<double>(Prepared.SourceFileBytes) / (1024.0 * 1024.0),
+                        Prepared.FileReadMs,
+                        Prepared.ImageDecodeMs,
+                        Prepared.Base64DecodeMs,
+                        Prepared.AlphaScanMs,
+                        Prepared.DecodeMs);
+                }
 
                 TSharedPtr<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe> Result =
                     MakeShared<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe>(
