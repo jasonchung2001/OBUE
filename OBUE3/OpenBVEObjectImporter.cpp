@@ -641,6 +641,28 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
         }
     }
 
+    // Keep state publication paused not only for the active snapshot, but also
+    // when another handed-off revision is waiting behind it.
+    if (IsValid(IpcActor))
+    {
+        const bool bScenerySnapshotPending =
+            IpcActor->StaticObjectSnapshotReceived &&
+            IpcActor->StaticObjectSnapshotRevision != LastProcessedSnapshotRevision &&
+            IpcActor->StaticObjectSnapshotJson.IsValid() &&
+            !IpcActor->StaticObjectSnapshotJson->IsEmpty();
+
+        const bool bTrainSnapshotPending =
+            IpcActor->TrainObjectSnapshotReceived &&
+            IpcActor->TrainObjectSnapshotRevision != LastProcessedTrainSnapshotRevision &&
+            IpcActor->TrainObjectSnapshotJson.IsValid() &&
+            !IpcActor->TrainObjectSnapshotJson->IsEmpty();
+
+        IpcActor->SetSnapshotImportInProgress(
+            bSnapshotProcessingActive ||
+            bScenerySnapshotPending ||
+            bTrainSnapshotPending);
+    }
+
     const double ImporterTickMs =
         (FPlatformTime::Seconds() - ImporterTickStartSeconds) * 1000.0;
     if (ImporterTickMs >= 10.0)
