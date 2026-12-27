@@ -239,7 +239,14 @@ namespace
             (FPlatformTime::Seconds() - ImageDecodeStartSeconds) * 1000.0;
         return bDecoded;
     }
+
 }
+
+struct FOpenBVESnapshotBuildCache
+{
+    TMap<int32, TMap<int32, FOpenBVESectionBuildData>> Sections;
+    TMap<FIntPoint, TObjectPtr<UMaterialInstanceDynamic>> Materials;
+};
 
 AOpenBVEObjectImporter::AOpenBVEObjectImporter()
 {
@@ -698,6 +705,7 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
     ActiveSnapshotBuildRevision = INDEX_NONE;
     ActiveSnapshotInstanceCursor = 0;
     ActiveSnapshotBuildInstanceIds.Reset();
+    ActiveSnapshotBuildCache.Reset();
     QueuedTextureRequestIds.Reset();
     TextureRequestLastSentSeconds.Reset();
 
@@ -1368,13 +1376,14 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     double MaxDayNightBlend = 0.0;
     int32 DayNightBlendDebugCount = 0;
 
-    // Build each mesh's converted geometry only once per snapshot.
-    TMap<int32, TMap<int32, FOpenBVESectionBuildData>>
-        SnapshotSectionCache;
-
-    // Reuse material instances for repeated mesh/material combinations.
-    TMap<FIntPoint, TObjectPtr<UMaterialInstanceDynamic>>
-        SnapshotMaterialCache;
+    // These caches survive tick yields so mesh geometry and MIDs are not
+    // rebuilt when a snapshot resumes on the next frame.
+    if (!ActiveSnapshotBuildCache.IsValid())
+    {
+        ActiveSnapshotBuildCache = MakeShared<FOpenBVESnapshotBuildCache>();
+    }
+    auto& SnapshotSectionCache = ActiveSnapshotBuildCache->Sections;
+    auto& SnapshotMaterialCache = ActiveSnapshotBuildCache->Materials;
 
     int32 InteriorFieldPresentCount = 0;
     int32 InteriorBoolReadCount = 0;
@@ -1404,6 +1413,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         bActiveSnapshotBuildIsTrain = bTrainSnapshot;
         ActiveSnapshotInstanceCursor = 0;
         ActiveSnapshotBuildInstanceIds.Reset();
+        ActiveSnapshotBuildCache = MakeShared<FOpenBVESnapshotBuildCache>();
 
         for (const TSharedPtr<FJsonValue>& InstanceValue : *InstanceArray)
         {
@@ -2771,6 +2781,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     ActiveSnapshotBuildRevision = INDEX_NONE;
     ActiveSnapshotInstanceCursor = 0;
     ActiveSnapshotBuildInstanceIds.Reset();
+    ActiveSnapshotBuildCache.Reset();
    
     }
     void AOpenBVEObjectImporter::RequestTextureWithRecovery(
