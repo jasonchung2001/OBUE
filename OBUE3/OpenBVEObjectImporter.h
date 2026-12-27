@@ -165,6 +165,7 @@ private:
     TQueue<FString, EQueueMode::Spsc> PendingTextureResponseQueue;
     TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> CompletedTextureDecodeQueue;
     TSet<FString> PendingTextureDecodeIds;
+    TSet<FString> FallbackTextureRequestedIds;
     int32 ActiveTextureDecodeJobs = 0;
     TSharedPtr<FThreadSafeCounter, ESPMode::ThreadSafe> CompletedTextureResultsPending;
 
