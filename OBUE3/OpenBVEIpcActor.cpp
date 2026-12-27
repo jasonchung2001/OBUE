@@ -111,14 +111,18 @@ public:
                 int32 TextureRequestsThisCycle = 0;
                 int64 TextureResponseCharactersThisCycle = 0;
                 const double TextureBatchStartSeconds = FPlatformTime::Seconds();
-                FString TextureRequest;
+                TPair<FString, FString> TextureRequest;
 
                 while (TextureRequestsThisCycle < MaxTextureRequestsPerCycle &&
                     TextureRequestQueue.Dequeue(TextureRequest))
                 {
                     TextureRequestsQueuedCount.fetch_sub(1, std::memory_order_relaxed);
-                    FTCHARToUTF8 Converted(*TextureRequest);
+                    FTCHARToUTF8 Converted(*TextureRequest.Value);
                     FString TextureResponse;
+
+                    // Start the response timeout only after this request has
+                    // left the backlog and is about to be written to the pipe.
+                    DispatchedTextureRequestQueue.Enqueue(TextureRequest.Key);
 
                     if (SendRequest(Converted.Get(), TextureResponse, 25.0))
                     {
@@ -136,7 +140,7 @@ public:
                         {
                             UE_LOG(LogTemp, Error,
                                 TEXT("[OpenBVE IPC] Texture request timed out or failed: %s. Importer retry tracking will requeue it."),
-                                *TextureRequest);
+                                *TextureRequest.Value);
                             // The importer owns per-texture retry limits and will
                             // enqueue this ID again. Do not duplicate its in-flight
                             // request here; retain all other queued requests.
@@ -275,7 +279,7 @@ public:
 
         TextureRequestsQueuedCount.fetch_add(1, std::memory_order_relaxed);
         TotalTextureRequestsQueued.fetch_add(1, std::memory_order_relaxed);
-        TextureRequestQueue.Enqueue(Request);
+        TextureRequestQueue.Enqueue(TPair<FString, FString>(TextureId, MoveTemp(Request)));
     }
     void QueueSetHandles(
         int32 Power,
@@ -321,6 +325,11 @@ public:
 
         TextureResponsesPendingCount.fetch_sub(1, std::memory_order_relaxed);
         return true;
+    }
+
+    bool DequeueTextureRequestDispatched(FString& OutTextureId)
+    {
+        return DispatchedTextureRequestQueue.Dequeue(OutTextureId);
     }
 
 private:
@@ -381,6 +390,7 @@ private:
     TQueue<TSharedPtr<FString, ESPMode::ThreadSafe>, EQueueMode::Mpsc> TrainObjectSnapshotQueue;
 
     TQueue<FString, EQueueMode::Mpsc> TextureRequestQueue;
+    TQueue<FString, EQueueMode::Mpsc> DispatchedTextureRequestQueue;
     std::atomic<int32> TextureRequestsQueuedCount{ 0 };
     std::atomic<int64> TotalTextureRequestsQueued{ 0 };
     std::atomic<int64> TotalTextureResponsesReceived{ 0 };
@@ -789,6 +799,16 @@ bool AOpenBVEIpcActor::DequeueTextureResponse(FString& OutResponse)
     }
 
     return Worker->DequeueTextureResponse(OutResponse);
+}
+
+bool AOpenBVEIpcActor::DequeueTextureRequestDispatched(FString& OutTextureId)
+{
+    if (Worker == nullptr)
+    {
+        return false;
+    }
+
+    return Worker->DequeueTextureRequestDispatched(OutTextureId);
 }
 // ============================================================
 // Worker management
