@@ -505,7 +505,7 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                 bSnapshotProcessingActive = true;
                 bActiveSnapshotIsTrain = false;
                 ActiveSnapshotRevision = IpcActor->StaticObjectSnapshotRevision;
-                ActiveSnapshotJson = IpcActor->StaticObjectSnapshotJson;
+                ActiveSnapshotJson = MoveTemp(IpcActor->StaticObjectSnapshotJson);
 
                 UE_LOG(
                     LogTemp,
@@ -521,7 +521,7 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                 bSnapshotProcessingActive = true;
                 bActiveSnapshotIsTrain = true;
                 ActiveSnapshotRevision = IpcActor->TrainObjectSnapshotRevision;
-                ActiveSnapshotJson = IpcActor->TrainObjectSnapshotJson;
+                ActiveSnapshotJson = MoveTemp(IpcActor->TrainObjectSnapshotJson);
 
                 UE_LOG(
                     LogTemp,
@@ -658,7 +658,7 @@ void AOpenBVEObjectImporter::ImportTrainSnapshot()
 
 
 void AOpenBVEObjectImporter::ImportSnapshotFromJson(
-    const FString& SnapshotJson,
+    FString& SnapshotJson,
     bool bTrainSnapshot,
     int32 SnapshotRevision)
 {
