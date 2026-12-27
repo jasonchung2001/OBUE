@@ -236,8 +236,8 @@ public:
                 FPlatformProcess::Sleep(0.25f);
             }
         }
-#endif
         CloseConnection();
+#endif
         return 0;
     }
 
@@ -432,6 +432,12 @@ private:
 
         while (!bStopRequested && Response.Num() < MaxResponseBytes)
         {
+            if (FPlatformTime::Seconds() - ResponseStartSeconds >= ResponseTimeoutSeconds)
+            {
+                bTimedOut = true;
+                break;
+            }
+
             DWORD AvailableBytes = 0;
 
             BOOL PeekResult = PeekNamedPipe(
@@ -539,8 +545,8 @@ private:
             if (bTimedOut)
             {
                 UE_LOG(LogTemp, Error,
-                    TEXT("[OpenBVE IPC] Response timeout after %.1f seconds. Bytes received: %d"),
-                    ResponseTimeoutSeconds, Response.Num());
+                    TEXT("[OpenBVE IPC] Response timeout after %.1f seconds. Bytes received: %d | Request: %s"),
+                    ResponseTimeoutSeconds, Response.Num(), UTF8_TO_TCHAR(Request));
             }
             else if (!bPipeError)
             {
