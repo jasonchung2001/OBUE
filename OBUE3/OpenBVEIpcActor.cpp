@@ -463,6 +463,12 @@ private:
         bool bReceivedNewline = false;
         bool bTimedOut = false;
         bool bPipeError = false;
+        int64 TotalBytesRead = 0;
+        int32 ReadCalls = 0;
+        int32 EmptyPollCount = 0;
+        double NoDataWaitMs = 0.0;
+        double MaxGapBetweenReadsMs = 0.0;
+        double LastReadEndSeconds = ResponseStartSeconds;
 
         while (!bStopRequested && Response.Num() < MaxResponseBytes)
         {
@@ -503,7 +509,10 @@ private:
                     bTimedOut = true;
                     break;
                 }
+                ++EmptyPollCount;
+                const double NoDataWaitStartSeconds = FPlatformTime::Seconds();
                 FPlatformProcess::Sleep(0.001f);
+                NoDataWaitMs += (FPlatformTime::Seconds() - NoDataWaitStartSeconds) * 1000.0;
                 continue;
             }
 
@@ -543,6 +552,17 @@ private:
                 bPipeError = true;
                 break;
             }
+
+            const double ReadCompletedSeconds = FPlatformTime::Seconds();
+            if (ReadCalls > 0)
+            {
+                MaxGapBetweenReadsMs = FMath::Max(
+                    MaxGapBetweenReadsMs,
+                    (ReadCompletedSeconds - LastReadEndSeconds) * 1000.0);
+            }
+            LastReadEndSeconds = ReadCompletedSeconds;
+            ++ReadCalls;
+            TotalBytesRead += BytesRead;
 
             int32 NewlineIndex = INDEX_NONE;
 
@@ -615,7 +635,7 @@ private:
         UE_LOG(
             LogTemp,
             Display,
-            TEXT("[OpenBVE IPC PERF] Request: %s | Bytes: %d | Size: %.2f MiB | Write: %.2f ms | Receive: %.2f ms | Convert: %.2f ms | Total: %.2f ms | Receive rate: %.2f MiB/s"),
+            TEXT("[OpenBVE IPC PERF] Request: %s | Bytes: %d | Size: %.2f MiB | Write: %.2f ms | Receive: %.2f ms | Convert: %.2f ms | Total: %.2f ms | Receive rate: %.2f MiB/s | Read calls: %d | Avg read: %.1f bytes | Empty polls: %d | No-data wait: %.1f ms | Max read gap: %.1f ms"),
             *RequestDescription.Replace(TEXT("\n"), TEXT("")),
             ResponseBytes,
             ResponseMiB,
@@ -623,7 +643,12 @@ private:
             TransferMs,
             ConversionMs,
             TotalMs,
-            TransferMiBPerSecond
+            TransferMiBPerSecond,
+            ReadCalls,
+            ReadCalls > 0 ? static_cast<double>(TotalBytesRead) / ReadCalls : 0.0,
+            EmptyPollCount,
+            NoDataWaitMs,
+            MaxGapBetweenReadsMs
         );
 
         return true;
