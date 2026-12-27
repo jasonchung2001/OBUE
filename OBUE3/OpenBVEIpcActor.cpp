@@ -113,7 +113,7 @@ public:
             "{\"type\":\"getStaticObjectSnapshot\"}\n",
             StaticSnapshotResponse))
         {
-            StaticObjectSnapshotQueue.Enqueue(StaticSnapshotResponse);
+            StaticObjectSnapshotQueue.Enqueue(MoveTemp(StaticSnapshotResponse));
             UE_LOG(
                 LogTemp,
                 Display,
@@ -258,7 +258,7 @@ public:
                     "{\"type\":\"getTrainObjectSnapshot\"}\n",
                     TrainSnapshotResponse))
                 {
-                    TrainObjectSnapshotQueue.Enqueue(TrainSnapshotResponse);
+                    TrainObjectSnapshotQueue.Enqueue(MoveTemp(TrainSnapshotResponse));
 
                     UE_LOG(
                         LogTemp,
@@ -636,7 +636,7 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
     FString SnapshotResponse;
     while (Worker->DequeueStaticObjectSnapshot(SnapshotResponse))
     {
-        StaticObjectSnapshotJson = SnapshotResponse;
+        StaticObjectSnapshotJson = MoveTemp(SnapshotResponse);
         StaticObjectSnapshotReceived = true;
         ++StaticObjectSnapshotRevision;
     }
@@ -644,7 +644,7 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
 
     while (Worker->DequeueTrainObjectSnapshot(TrainSnapshotResponse))
     {
-        TrainObjectSnapshotJson = TrainSnapshotResponse;
+        TrainObjectSnapshotJson = MoveTemp(TrainSnapshotResponse);
         TrainObjectSnapshotReceived = true;
         ++TrainObjectSnapshotRevision;
     }
