@@ -606,7 +606,7 @@ private:
             LogTemp,
             Display,
             TEXT("[OpenBVE IPC PERF] Request: %s | Bytes: %d | Size: %.2f MiB | Write: %.2f ms | Receive: %.2f ms | Convert: %.2f ms | Total: %.2f ms | Receive rate: %.2f MiB/s"),
-            *RequestDescription,
+            *RequestDescription.Replace(TEXT("\n"), TEXT("")),
             ResponseBytes,
             ResponseMiB,
             WriteMs,
