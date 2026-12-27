@@ -697,6 +697,19 @@ AOpenBVEIpcActor::AOpenBVEIpcActor()
     PrimaryActorTick.bCanEverTick = true;
 }
 
+void AOpenBVEIpcActor::SetSnapshotImportInProgress(bool bInProgress)
+{
+    if (bSnapshotImportInProgress != bInProgress)
+    {
+        bSnapshotImportInProgress = bInProgress;
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE IPC] Car-state updates %s while snapshots are being imported."),
+            bSnapshotImportInProgress ? TEXT("paused") : TEXT("resumed"));
+    }
+}
+
 void AOpenBVEIpcActor::BeginPlay()
 {
     Super::BeginPlay();
@@ -713,38 +726,13 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
         return;
     }
 
-    // State responses are periodic snapshots of the same live state. If the
-    // game thread falls behind, parsing every queued response wastes time on
-    // obsolete car positions and can delay handing large object snapshots to
-    // the importer. Drain the backlog but parse only the newest state.
-    FString Response;
-    FString LatestStateResponse;
-    int32 SupersededStateResponses = 0;
-
-    while (Worker->DequeueResponse(Response))
-    {
-        LatestStateResponse = MoveTemp(Response);
-        ++SupersededStateResponses;
-    }
-
-    if (!LatestStateResponse.IsEmpty())
-    {
-        ParseStateResponse(LatestStateResponse);
-
-        if (SupersededStateResponses > 1)
-        {
-            UE_LOG(
-                LogTemp,
-                Verbose,
-                TEXT("[OpenBVE IPC] Coalesced %d queued state responses; parsed latest only."),
-                SupersededStateResponses);
-        }
-    }
-
     const double SnapshotHandoffStartSeconds = FPlatformTime::Seconds();
     int32 SnapshotHandoffs = 0;
     int32 SnapshotCharactersHandedOff = 0;
 
+    // Hand snapshots to the importer before considering state updates. This
+    // closes the one-tick window in which a new snapshot could arrive while
+    // the newest car state was still being parsed.
     TSharedPtr<FString, ESPMode::ThreadSafe> SnapshotResponse;
     while (Worker->DequeueStaticObjectSnapshot(SnapshotResponse))
     {
@@ -765,6 +753,11 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
         ++SnapshotHandoffs;
     }
 
+    if (SnapshotHandoffs > 0)
+    {
+        bSnapshotImportInProgress = true;
+    }
+
     const double SnapshotHandoffMs =
         (FPlatformTime::Seconds() - SnapshotHandoffStartSeconds) * 1000.0;
     if (SnapshotHandoffs > 0)
@@ -772,11 +765,49 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
         UE_LOG(
             LogTemp,
             Display,
-            TEXT("[OpenBVE IPC PERF] Game-thread snapshot handoff: %.3f ms | Snapshots: %d | Characters: %d"),
+            TEXT("[OpenBVE IPC PERF] Game-thread snapshot handoff: %.3f ms | Snapshots: %d | Characters: %d | State updates held"),
             SnapshotHandoffMs,
             SnapshotHandoffs,
             SnapshotCharactersHandedOff
         );
+    }
+
+    // State responses are periodic snapshots of the same live state. Always
+    // drain and coalesce them so the queue stays bounded, but do not publish
+    // a new car state while scenery/train snapshot import is in progress.
+    FString Response;
+    FString LatestStateResponse;
+    int32 SupersededStateResponses = 0;
+
+    while (Worker->DequeueResponse(Response))
+    {
+        LatestStateResponse = MoveTemp(Response);
+        ++SupersededStateResponses;
+    }
+
+    if (!LatestStateResponse.IsEmpty())
+    {
+        if (!bSnapshotImportInProgress)
+        {
+            ParseStateResponse(LatestStateResponse);
+
+            if (SupersededStateResponses > 1)
+            {
+                UE_LOG(
+                    LogTemp,
+                    Verbose,
+                    TEXT("[OpenBVE IPC] Coalesced %d queued state responses; parsed latest only."),
+                    SupersededStateResponses);
+            }
+        }
+        else
+        {
+            UE_LOG(
+                LogTemp,
+                VeryVerbose,
+                TEXT("[OpenBVE IPC] Discarded %d queued state response(s); snapshot import has priority."),
+                SupersededStateResponses);
+        }
     }
 }
 
