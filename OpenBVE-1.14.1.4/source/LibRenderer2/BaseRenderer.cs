@@ -784,44 +784,44 @@ namespace LibRender2
 		{
 			lock (VisibilityUpdateLock)
 			{
-			for (int i = 0; i < StaticObjectStates.Count; i++)
-			{
-				VAOExtensions.CreateOrUpdateVAO(StaticObjectStates[i].Prototype.Mesh, false, DefaultShader.VertexLayout, this);
-				/*
-				 * n.b.
-				 * Only create the actual matrix buffer at first frame render time
-				 * I can't find why at the minute, but Object Viewer otherwise doesn't show them, and attempting
-				 * to retrieve previously set matricies from the shader shows all zeros
-				 *
-				 * Probably a timing issue, but it works doing it that way :/
-				 */
-			}
-			for (int i = 0; i < DynamicObjectStates.Count; i++)
-			{
-				VAOExtensions.CreateOrUpdateVAO(DynamicObjectStates[i].Prototype.Mesh, false, DefaultShader.VertexLayout, this);
-			}
-            ObjectsSortedByStart = StaticObjectStates.Select((x, i) => new { Index = i, Distance = x.StartingDistance }).OrderBy(x => x.Distance).Select(x => x.Index).ToArray();
-			ObjectsSortedByEnd = StaticObjectStates.Select((x, i) => new { Index = i, Distance = x.EndingDistance }).OrderBy(x => x.Distance).Select(x => x.Index).ToArray();
-			ObjectsSortedByStartPointer = 0;
-			ObjectsSortedByEndPointer = 0;
-			
-			if (currentOptions.ObjectDisposalMode == ObjectDisposalMode.QuadTree)
-			{
-				foreach (ObjectState state in StaticObjectStates)
+				for (int i = 0; i < StaticObjectStates.Count; i++)
 				{
-					VisibleObjects.quadTree.Add(state, Orientation3.Default);
+					VAOExtensions.CreateOrUpdateVAO(StaticObjectStates[i].Prototype.Mesh, false, DefaultShader.VertexLayout, this);
+					/*
+					 * n.b.
+					 * Only create the actual matrix buffer at first frame render time
+					 * I can't find why at the minute, but Object Viewer otherwise doesn't show them, and attempting
+					 * to retrieve previously set matricies from the shader shows all zeros
+					 *
+					 * Probably a timing issue, but it works doing it that way :/
+					 */
 				}
-				VisibleObjects.quadTree.Initialize(currentOptions.QuadTreeLeafSize);
-				UpdateQuadTreeVisibility();
-			}
-			else
-			{
-				double p = CameraTrackFollower.TrackPosition + Camera.Alignment.Position.Z;
-				foreach (ObjectState state in StaticObjectStates.Where(recipe => recipe.StartingDistance <= p + Camera.ForwardViewingDistance && recipe.EndingDistance >= p - Camera.BackwardViewingDistance))
+				for (int i = 0; i < DynamicObjectStates.Count; i++)
 				{
-					VisibleObjects.ShowObject(state, ObjectType.Static);
+					VAOExtensions.CreateOrUpdateVAO(DynamicObjectStates[i].Prototype.Mesh, false, DefaultShader.VertexLayout, this);
 				}
-			}
+	            ObjectsSortedByStart = StaticObjectStates.Select((x, i) => new { Index = i, Distance = x.StartingDistance }).OrderBy(x => x.Distance).Select(x => x.Index).ToArray();
+				ObjectsSortedByEnd = StaticObjectStates.Select((x, i) => new { Index = i, Distance = x.EndingDistance }).OrderBy(x => x.Distance).Select(x => x.Index).ToArray();
+				ObjectsSortedByStartPointer = 0;
+				ObjectsSortedByEndPointer = 0;
+				
+				if (currentOptions.ObjectDisposalMode == ObjectDisposalMode.QuadTree)
+				{
+					foreach (ObjectState state in StaticObjectStates)
+					{
+						VisibleObjects.quadTree.Add(state, Orientation3.Default);
+					}
+					VisibleObjects.quadTree.Initialize(currentOptions.QuadTreeLeafSize);
+					UpdateQuadTreeVisibility();
+				}
+				else
+				{
+					double p = CameraTrackFollower.TrackPosition + Camera.Alignment.Position.Z;
+					foreach (ObjectState state in StaticObjectStates.Where(recipe => recipe.StartingDistance <= p + Camera.ForwardViewingDistance && recipe.EndingDistance >= p - Camera.BackwardViewingDistance))
+					{
+						VisibleObjects.ShowObject(state, ObjectType.Static);
+					}
+				}
 			}
 		}
 
