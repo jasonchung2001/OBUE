@@ -117,7 +117,9 @@ public:
             const double StaticSnapshotRequestMs =
                 (FPlatformTime::Seconds() - StaticSnapshotRequestStartSeconds) * 1000.0;
             const int32 StaticSnapshotCharacters = StaticSnapshotResponse.Len();
-            StaticObjectSnapshotQueue.Enqueue(MoveTemp(StaticSnapshotResponse));
+            TSharedPtr<FString, ESPMode::ThreadSafe> StaticSnapshotData =
+                MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(StaticSnapshotResponse));
+            StaticObjectSnapshotQueue.Enqueue(StaticSnapshotData);
             UE_LOG(
                 LogTemp,
                 Display,
@@ -263,7 +265,9 @@ public:
                     "{\"type\":\"getTrainObjectSnapshot\"}\n",
                     TrainSnapshotResponse))
                 {
-                    TrainObjectSnapshotQueue.Enqueue(MoveTemp(TrainSnapshotResponse));
+                    TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
+                        MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
+                    TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
 
                     UE_LOG(
                         LogTemp,
@@ -382,12 +386,12 @@ public:
         return ResponseQueue.Dequeue(OutResponse);
     }
 
-    bool DequeueStaticObjectSnapshot(FString& OutResponse)
+    bool DequeueStaticObjectSnapshot(TSharedPtr<FString, ESPMode::ThreadSafe>& OutResponse)
     {
         return StaticObjectSnapshotQueue.Dequeue(OutResponse);
     }
 
-    bool DequeueTrainObjectSnapshot(FString& OutResponse)
+    bool DequeueTrainObjectSnapshot(TSharedPtr<FString, ESPMode::ThreadSafe>& OutResponse)
     {
         return TrainObjectSnapshotQueue.Dequeue(OutResponse);
     }
@@ -404,8 +408,8 @@ private:
 
     TQueue<FString, EQueueMode::Mpsc> ResponseQueue;
 
-    TQueue<FString, EQueueMode::Mpsc> StaticObjectSnapshotQueue;
-    TQueue<FString, EQueueMode::Mpsc> TrainObjectSnapshotQueue;
+    TQueue<TSharedPtr<FString, ESPMode::ThreadSafe>, EQueueMode::Mpsc> StaticObjectSnapshotQueue;
+    TQueue<TSharedPtr<FString, ESPMode::ThreadSafe>, EQueueMode::Mpsc> TrainObjectSnapshotQueue;
 
     TQueue<FString, EQueueMode::Mpsc> TextureRequestQueue;
     std::atomic<int32> TextureRequestsQueuedCount{ 0 };
@@ -642,22 +646,22 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
     int32 SnapshotHandoffs = 0;
     int32 SnapshotCharactersHandedOff = 0;
 
-    FString SnapshotResponse;
+    TSharedPtr<FString, ESPMode::ThreadSafe> SnapshotResponse;
     while (Worker->DequeueStaticObjectSnapshot(SnapshotResponse))
     {
-        SnapshotCharactersHandedOff += SnapshotResponse.Len();
+        SnapshotCharactersHandedOff += SnapshotResponse.IsValid() ? SnapshotResponse->Len() : 0;
         StaticObjectSnapshotJson = MoveTemp(SnapshotResponse);
-        StaticObjectSnapshotReceived = true;
+        StaticObjectSnapshotReceived = StaticObjectSnapshotJson.IsValid();
         ++StaticObjectSnapshotRevision;
         ++SnapshotHandoffs;
     }
 
-    FString TrainSnapshotResponse;
+    TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotResponse;
     while (Worker->DequeueTrainObjectSnapshot(TrainSnapshotResponse))
     {
-        SnapshotCharactersHandedOff += TrainSnapshotResponse.Len();
+        SnapshotCharactersHandedOff += TrainSnapshotResponse.IsValid() ? TrainSnapshotResponse->Len() : 0;
         TrainObjectSnapshotJson = MoveTemp(TrainSnapshotResponse);
-        TrainObjectSnapshotReceived = true;
+        TrainObjectSnapshotReceived = TrainObjectSnapshotJson.IsValid();
         ++TrainObjectSnapshotRevision;
         ++SnapshotHandoffs;
     }
