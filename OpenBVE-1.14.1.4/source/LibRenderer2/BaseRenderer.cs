@@ -635,10 +635,13 @@ namespace LibRender2
 
 		public void Reset()
 		{
-			currentHost.ClearAnimatedObjectCache();
-			currentHost.PruneStaleStaticObjects();
-			TextureManager.UnloadAllTextures(true);
-			VisibleObjects.Clear();
+			lock (VisibilityUpdateLock)
+			{
+				currentHost.ClearAnimatedObjectCache();
+				currentHost.PruneStaleStaticObjects();
+				TextureManager.UnloadAllTextures(true);
+				VisibleObjects.Clear();
+			}
 		}
 
 		public int CreateStaticObject(StaticObject Prototype, Vector3 Position, Transformation WorldTransformation, Transformation LocalTransformation, ObjectDisposalMode AccurateObjectDisposal, ObjectCreationParameters Parameters, double BlockLength)
@@ -718,16 +721,21 @@ namespace LibRender2
 					}
 					break;
 			}
-			StaticObjectStates.Add(new ObjectState
+			int objectIndex;
+			lock (VisibilityUpdateLock)
 			{
-				Prototype = Prototype,
-				Translation = Translate,
-				Rotate = Rotate,
-				StartingDistance = startingDistance,
-				EndingDistance = endingDistance,
-				WorldPosition = Position,
-				DisableShadowCasting = Parameters.DisableShadowCasting
-			});
+				objectIndex = StaticObjectStates.Count;
+				StaticObjectStates.Add(new ObjectState
+				{
+					Prototype = Prototype,
+					Translation = Translate,
+					Rotate = Rotate,
+					StartingDistance = startingDistance,
+					EndingDistance = endingDistance,
+					WorldPosition = Position,
+					DisableShadowCasting = Parameters.DisableShadowCasting
+				});
+			}
 			
 			foreach (MeshFace face in Prototype.Mesh.Faces)
 			{
@@ -751,7 +759,7 @@ namespace LibRender2
 				}
 			}
 
-			return StaticObjectStates.Count - 1;
+			return objectIndex;
 		}
 
 		public void CreateDynamicObject(ref ObjectState internalObject)
@@ -763,7 +771,10 @@ namespace LibRender2
 
 			internalObject.Prototype.Dynamic = true;
 
-			DynamicObjectStates.Add(internalObject);
+			lock (VisibilityUpdateLock)
+			{
+				DynamicObjectStates.Add(internalObject);
+			}
 		}
 
 		/// <summary>Initializes the visibility of all objects within the game world</summary>
@@ -771,6 +782,8 @@ namespace LibRender2
 		/// the required VAO objects</remarks>
 		public void InitializeVisibility()
 		{
+			lock (VisibilityUpdateLock)
+			{
 			for (int i = 0; i < StaticObjectStates.Count; i++)
 			{
 				VAOExtensions.CreateOrUpdateVAO(StaticObjectStates[i].Prototype.Mesh, false, DefaultShader.VertexLayout, this);
@@ -808,6 +821,7 @@ namespace LibRender2
 				{
 					VisibleObjects.ShowObject(state, ObjectType.Static);
 				}
+			}
 			}
 		}
 
