@@ -1056,17 +1056,29 @@ namespace OpenBve
 
 			if (request.Type == "getStaticObjectSnapshot")
 			{
-				LogSnapshotDiagnostics("[IPC REGISTRY] SCENERY request before build | Meshes=" + MeshIds.Count + " | NextMeshId=" + NextMeshId);
-				StaticObjectSnapshot snapshot = Program.Renderer == null
-					? null
-					: BuildObjectSnapshot(Program.Renderer.StaticObjectStates, true);
-				LogSnapshotDiagnostics("[IPC REGISTRY] SCENERY request after build | Meshes=" + MeshIds.Count + " | NextMeshId=" + NextMeshId +
-					" | Definitions=" + (snapshot == null || snapshot.MeshDefinitions == null ? -1 : snapshot.MeshDefinitions.Count) +
-					" | Instances=" + (snapshot == null || snapshot.Instances == null ? -1 : snapshot.Instances.Count));
+				StaticObjectSnapshot snapshot = null;
+				bool rendererAvailable = Program.Renderer != null;
+
+				if (rendererAvailable)
+				{
+					// Keep the renderer's object lists and visibility map stable while
+					// the IPC thread copies mesh, material, texture and transform data.
+					// JSON serialization and pipe transmission happen after this lock
+					// has been released.
+					lock (Program.Renderer.VisibilityUpdateLock)
+					{
+						LogSnapshotDiagnostics("[IPC REGISTRY] SCENERY request before build | Meshes=" + MeshIds.Count + " | NextMeshId=" + NextMeshId);
+						snapshot = BuildObjectSnapshot(Program.Renderer.StaticObjectStates, true);
+						LogSnapshotDiagnostics("[IPC REGISTRY] SCENERY request after build | Meshes=" + MeshIds.Count + " | NextMeshId=" + NextMeshId +
+							" | Definitions=" + (snapshot == null || snapshot.MeshDefinitions == null ? -1 : snapshot.MeshDefinitions.Count) +
+							" | Instances=" + (snapshot == null || snapshot.Instances == null ? -1 : snapshot.Instances.Count));
+					}
+				}
+
 				return new IpcResponse
 				{
 					Type = "staticObjectSnapshot",
-					Status = Program.Renderer == null ? "unavailable" : "ok",
+					Status = rendererAvailable ? "ok" : "unavailable",
 					StaticObjects = snapshot
 				};
 			}
