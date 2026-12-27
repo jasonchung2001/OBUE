@@ -178,17 +178,16 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Camera")
     bool CameraStateValid = false;
 
-    // Full JSON snapshot received from the host. The object importer consumes this on the game thread.
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
-    FString StaticObjectSnapshotJson;
+    // Shared immutable snapshot buffers avoid copying very large JSON strings between
+    // the IPC worker, actor, importer, and background parser.
+    TSharedPtr<FString, ESPMode::ThreadSafe> StaticObjectSnapshotJson;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
     bool StaticObjectSnapshotReceived = false;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
     int32 StaticObjectSnapshotRevision = 0;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
-    FString TrainObjectSnapshotJson;
+    TSharedPtr<FString, ESPMode::ThreadSafe> TrainObjectSnapshotJson;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
     bool TrainObjectSnapshotReceived = false;
