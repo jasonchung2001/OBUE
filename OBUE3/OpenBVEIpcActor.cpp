@@ -697,19 +697,6 @@ AOpenBVEIpcActor::AOpenBVEIpcActor()
     PrimaryActorTick.bCanEverTick = true;
 }
 
-void AOpenBVEIpcActor::SetSnapshotImportInProgress(bool bInProgress)
-{
-    if (bSnapshotImportInProgress != bInProgress)
-    {
-        bSnapshotImportInProgress = bInProgress;
-        UE_LOG(
-            LogTemp,
-            Display,
-            TEXT("[OpenBVE IPC] Car-state updates %s while snapshots are being imported."),
-            bSnapshotImportInProgress ? TEXT("paused") : TEXT("resumed"));
-    }
-}
-
 void AOpenBVEIpcActor::BeginPlay()
 {
     Super::BeginPlay();
