@@ -1805,6 +1805,20 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     TEXT("nighttimeTextureId"),
                     NighttimeTextureId);
 
+                if (bTrainSnapshot)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[OpenBVE Train Material Textures] Mesh %d | Material %d | Day='%s' | Night='%s' | MissingNight=%s | DayTextureLoaded=%s"),
+                        static_cast<int32>(MeshIdNumber),
+                        MaterialIndex,
+                        *DaytimeTextureId,
+                        *NighttimeTextureId,
+                        NighttimeTextureId.IsEmpty() ? TEXT("true") : TEXT("false"),
+                        CreatedTextures.Contains(DaytimeTextureId) ? TEXT("true") : TEXT("false"));
+                }
+
                 const bool bIsAdditive =
                     static_cast<int32>(BlendModeValue) == 1;
 
