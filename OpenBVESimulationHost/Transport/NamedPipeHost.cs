@@ -183,7 +183,8 @@ namespace OpenBVESimulationHost.Transport
                 {
                     Type = "pong",
                     Status = "ok",
-                    Message = "Migration host is running."
+                    Message = "Migration host is running.",
+                    SessionGeneration = simulation.SessionGeneration
                 };
             }
 
