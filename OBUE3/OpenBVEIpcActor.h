@@ -216,15 +216,17 @@ public:
     // Hold car-state publication until the importer has completed all pending snapshots.
     void SetSnapshotImportInProgress(bool bInProgress)
     {
+        const bool bEffectiveInProgress = bInProgress ||
+            PendingSnapshotHandoffCount.load(std::memory_order_acquire) > 0;
         const bool bWasInProgress = bSnapshotImportInProgress.exchange(
-            bInProgress, std::memory_order_acq_rel);
+            bEffectiveInProgress, std::memory_order_acq_rel);
         if (bWasInProgress != bInProgress)
         {
             UE_LOG(
                 LogTemp,
                 Display,
                 TEXT("[OpenBVE IPC] Car-state updates %s while snapshots are being imported."),
-                bInProgress ? TEXT("paused") : TEXT("resumed"));
+                bEffectiveInProgress ? TEXT("paused") : TEXT("resumed"));
         }
     }
 
@@ -241,6 +243,7 @@ protected:
 private:
 
     std::atomic<bool> bSnapshotImportInProgress{ false };
+    std::atomic<int32> PendingSnapshotHandoffCount{ 0 };
 
     FOpenBVEIpcWorker* Worker = nullptr;
 
