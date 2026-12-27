@@ -1,0 +1,52 @@
+LogTemp: Display: [OpenBVE PERF] SCENERY | Background JSON parse: 87.0 ms | JSON: 2034061 characters
+LogTemp: Display: [OpenBVE PERF] SCENERY | Snapshot preparation: 1.4 ms | Instances: 181 | Mesh definitions: 40 | Required textures: 114 | Missing textures: 114
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.1 ms
+LogTemp: Display: [OpenBVE PERF] SCENERY | Geometry/materials/components: 57.3 ms | Instances: 181 | Meshes: 40
+LogTemp: Display: [OpenBVE PERF] IMPORTER TICK | Total: 58.6 ms | Texture responses: 0 | DeltaTime: 16.7 ms
+LogTemp: Display: [OpenBVE PERF] IMPORTER TICK | Total: 30.9 ms | Texture responses: 0 | DeltaTime: 81.1 ms
+LogTemp: Display: [OpenBVE PERF] TRAIN | Background JSON parse: 342.7 ms | JSON: 5080595 characters
+LogTemp: Display: [OpenBVE PERF] TRAIN | Snapshot preparation: 11.2 ms | Instances: 124 | Mesh definitions: 124 | Required textures: 107 | Missing textures: 107
+LogTemp: Display: [OpenBVE PERF] IMPORTER TICK | Total: 11.3 ms | Texture responses: 0 | DeltaTime: 16.7 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.1 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 2.1 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.1 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.6 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.6 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.1 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURE_CREATE | texture_137 | 2167x2205 | 18.23 MiB | CPU setup: 7.50 ms | UpdateResource submit: 7.87 ms | Total: 15.37 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 15.5 ms
+LogTemp: Display: [OpenBVE PERF] IMPORTER TICK | Total: 15.6 ms | Texture responses: 1 | DeltaTime: 16.7 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 2.1 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 2.2 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.3 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.3 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.5 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.0 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURE_CREATE | texture_166 | 1767x316 | 2.13 MiB | CPU setup: 0.83 ms | UpdateResource submit: 1.46 ms | Total: 2.29 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 2.5 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.4 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.3 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.1 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURE_CREATE | texture_174 | 800x1126 | 3.44 MiB | CPU setup: 1.30 ms | UpdateResource submit: 1.57 ms | Total: 2.87 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 3.0 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.4 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.1 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURE_CREATE | texture_183 | 1000x681 | 2.60 MiB | CPU setup: 0.80 ms | UpdateResource submit: 1.24 ms | Total: 2.04 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 2.2 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.4 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.1 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.1 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURE_CREATE | texture_199 | 870x870 | 2.89 MiB | CPU setup: 1.20 ms | UpdateResource submit: 1.39 ms | Total: 2.59 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 2.8 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURE_CREATE | texture_202 | 870x870 | 2.89 MiB | CPU setup: 1.01 ms | UpdateResource submit: 1.27 ms | Total: 2.28 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 2.4 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.0 ms
+LogTemp: Display: [OpenBVE PERF] TEXTURES | Responses: 1 | Total: 1.1 ms
+LogTemp: Display: [OpenBVE PERF] TRAIN | Snapshot preparation: 1.8 ms | Instances: 124 | Mesh definitions: 124 | Required textures: 107 | Missing textures: 0
+LogTemp: Display: [OpenBVE PERF] TRAIN | Geometry/materials/components: 130.1 ms | Instances: 124 | Meshes: 124
+LogTemp: Display: [OpenBVE PERF] IMPORTER TICK | Total: 133.1 ms | Texture responses: 0 | DeltaTime: 16.7 ms
+LogTemp: Display: [OpenBVE PERF] IMPORTER TICK | Total: 23.5 ms | Texture responses: 0 | DeltaTime: 160.0 ms
+LogTemp: Display: [OpenBVE PERF] TRAIN | Background JSON parse: 389.9 ms | JSON: 5080595 characters
+LogTemp: Display: [OpenBVE PERF] TRAIN | Snapshot preparation: 27.2 ms | Instances: 124 | Mesh definitions: 124 | Required textures: 107 | Missing textures: 0
+LogTemp: Display: [OpenBVE PERF] TRAIN | Geometry/materials/components: 0.6 ms | Instances: 124 | Meshes: 124
+LogTemp: Display: [OpenBVE PERF] IMPORTER TICK | Total: 28.8 ms | Texture responses: 0 | DeltaTime: 16.7 ms
