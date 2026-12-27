@@ -282,12 +282,8 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
             TEXT("[OpenBVE Objects] IPC session changed (%lld -> %lld); clearing imported state."),
             PreviousSession, LastObservedIpcSessionGeneration);
 
-        IpcActor->StaticObjectSnapshotJson.Reset();
-        IpcActor->TrainObjectSnapshotJson.Reset();
-        IpcActor->StaticObjectSnapshotReceived = false;
-        IpcActor->TrainObjectSnapshotReceived = false;
-        IpcActor->StaticObjectSnapshotRevision = 0;
-        IpcActor->TrainObjectSnapshotRevision = 0;
+        // A fresh-session snapshot may already have been handed off this frame.
+        // Clear importer-owned state only; the IPC actor owns its new snapshot buffers.
         ClearImportedObjects();
     }
 
