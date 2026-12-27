@@ -1,5 +1,6 @@
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.Serialization.Json;
@@ -81,11 +82,11 @@ namespace OpenBVESimulationHost.Transport
             CancellationToken cancellationToken)
         {
             using (var reader = new StreamReader(
-                pipe, Encoding.UTF8, false, 1024, true))
+                pipe, Encoding.UTF8, false, 64 * 1024, true))
             using (var writer = new StreamWriter(
-                pipe, new UTF8Encoding(false), 1024, true))
+                pipe, new UTF8Encoding(false), 64 * 1024, true))
             {
-                writer.AutoFlush = true;
+                writer.AutoFlush = false;
 
                 while (pipe.IsConnected &&
                        !cancellationToken.IsCancellationRequested)
@@ -109,10 +110,15 @@ namespace OpenBVESimulationHost.Transport
                         UnrealRequest request =
                             Deserialize<UnrealRequest>(json);
 
-                        UnrealResponse response =
-                            HandleRequest(request);
+                        var handleTimer = Stopwatch.StartNew();
+                        UnrealResponse response = HandleRequest(request);
+                        handleTimer.Stop();
 
-                        writer.WriteLine(Serialize(response));
+                        WriteResponse(
+                            writer,
+                            response,
+                            request.Type,
+                            handleTimer.Elapsed.TotalMilliseconds);
                     }
                     catch (Exception ex)
                     {
@@ -123,12 +129,39 @@ namespace OpenBVESimulationHost.Transport
                             Message = ex.Message
                         };
 
-                        writer.WriteLine(Serialize(error));
+                        WriteResponse(
+                            writer,
+                            error,
+                            "error",
+                            0.0);
                     }
                 }
             }
 
             Console.WriteLine("Unreal Engine disconnected.");
+        }
+
+        private static void WriteResponse(
+            StreamWriter writer,
+            UnrealResponse response,
+            string requestType,
+            double handleMs)
+        {
+            var serializeTimer = Stopwatch.StartNew();
+            string json = Serialize(response);
+            serializeTimer.Stop();
+
+            var writeTimer = Stopwatch.StartNew();
+            writer.WriteLine(json);
+            writer.Flush();
+            writeTimer.Stop();
+
+            Console.WriteLine(
+                "[HOST IPC PERF] " + requestType +
+                " | Handle: " + handleMs.ToString("F1") + " ms" +
+                " | Serialize: " + serializeTimer.Elapsed.TotalMilliseconds.ToString("F1") + " ms" +
+                " | Write+flush: " + writeTimer.Elapsed.TotalMilliseconds.ToString("F1") + " ms" +
+                " | Characters: " + json.Length);
         }
 
         private UnrealResponse HandleRequest(UnrealRequest request)
