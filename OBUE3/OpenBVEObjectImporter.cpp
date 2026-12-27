@@ -1095,6 +1095,71 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             FirstInteriorMeshId
         );
     }
+    // Validate received snapshot matrices and summarize material texture metadata.
+    int32 InvalidMatrixCount = 0;
+    int32 MaterialCount = 0;
+    int32 TexturedMaterialCount = 0;
+    int32 AlphaDisabledMaterialCount = 0;
+    for (const TSharedPtr<FJsonValue>& MeshValue : *MeshArray)
+    {
+        if (!MeshValue.IsValid() || MeshValue->Type != EJson::Object) continue;
+        const TSharedPtr<FJsonObject> Mesh = MeshValue->AsObject();
+        const TArray<TSharedPtr<FJsonValue>>* Materials = nullptr;
+        if (!Mesh.IsValid() || !Mesh->TryGetArrayField(TEXT("materials"), Materials) || !Materials) continue;
+        for (const TSharedPtr<FJsonValue>& MaterialValue : *Materials)
+        {
+            if (!MaterialValue.IsValid() || MaterialValue->Type != EJson::Object) continue;
+            const TSharedPtr<FJsonObject> Material = MaterialValue->AsObject();
+            if (!Material.IsValid()) continue;
+            ++MaterialCount;
+            FString DayTexture, NightTexture, LightMapTexture;
+            Material->TryGetStringField(TEXT("daytimeTextureId"), DayTexture);
+            Material->TryGetStringField(TEXT("nighttimeTextureId"), NightTexture);
+            Material->TryGetStringField(TEXT("lightMapTextureId"), LightMapTexture);
+            if (!DayTexture.IsEmpty() || !NightTexture.IsEmpty() || !LightMapTexture.IsEmpty()) ++TexturedMaterialCount;
+            double Flags = 0.0;
+            Material->TryGetNumberField(TEXT("flags"), Flags);
+            if ((static_cast<int32>(Flags) & 16) != 0) ++AlphaDisabledMaterialCount;
+        }
+    }
+    for (int32 Index = 0; Index < InstanceArray->Num(); ++Index)
+    {
+        if (!(*InstanceArray)[Index].IsValid() || (*InstanceArray)[Index]->Type != EJson::Object) continue;
+        const TSharedPtr<FJsonObject> Instance = (*InstanceArray)[Index]->AsObject();
+        if (!Instance.IsValid()) continue;
+        const TArray<TSharedPtr<FJsonValue>>* Matrix = nullptr;
+        bool bValidMatrix = Instance->TryGetArrayField(TEXT("modelMatrix"), Matrix) && Matrix && Matrix->Num() >= 16;
+        if (bValidMatrix)
+        {
+            for (int32 ValueIndex = 0; ValueIndex < 16; ++ValueIndex)
+            {
+                if (!(*Matrix)[ValueIndex].IsValid() || (*Matrix)[ValueIndex]->Type != EJson::Number ||
+                    !FMath::IsFinite((*Matrix)[ValueIndex]->AsNumber()))
+                {
+                    bValidMatrix = false;
+                    break;
+                }
+            }
+        }
+        if (!bValidMatrix)
+        {
+            ++InvalidMatrixCount;
+            double InstanceId = -1.0, MeshId = -1.0;
+            Instance->TryGetNumberField(TEXT("instanceId"), InstanceId);
+            Instance->TryGetNumberField(TEXT("meshId"), MeshId);
+            UE_LOG(LogTemp, Warning,
+                TEXT("[OpenBVE SNAPSHOT INVALID MATRIX] %s | Instance=%d | Mesh=%d | MatrixField=%s"),
+                bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+                static_cast<int32>(InstanceId), static_cast<int32>(MeshId),
+                Matrix ? TEXT("present") : TEXT("missing"));
+        }
+    }
+    UE_LOG(LogTemp, Display,
+        TEXT("[OpenBVE SNAPSHOT CONTENT] %s | Revision=%d | Meshes=%d | Instances=%d | InvalidMatrices=%d | Materials=%d | TexturedMaterials=%d | DisableTextureAlpha=%d"),
+        bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"), CurrentRevision,
+        MeshArray->Num(), InstanceArray->Num(), InvalidMatrixCount,
+        MaterialCount, TexturedMaterialCount, AlphaDisabledMaterialCount);
+
     TMap<int32, TSharedPtr<FJsonObject>> MeshesById =
         CachedMeshDefinitions;
 
