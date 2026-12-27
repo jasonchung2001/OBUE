@@ -28,309 +28,216 @@ public:
     virtual uint32 Run() override
     {
 #if PLATFORM_WINDOWS
-
-        const wchar_t* PipeName =
-            L"\\\\.\\pipe\\OpenBVE.Unreal";
-
-        HANDLE Handle = INVALID_HANDLE_VALUE;
         double LastSnapshotRequestTime = FPlatformTime::Seconds();
         double LastTextureTelemetryTime = FPlatformTime::Seconds();
         int64 TotalTextureRequestsSent = 0;
         int64 TotalTextureResponseCharacters = 0;
+        bool bStaticSnapshotReceived = false;
 
-
+        // Keep the worker and its queues alive across transient pipe failures.
+        // Failed in-flight requests are returned to their queues before reconnecting.
         while (!bStopRequested)
         {
-            Handle = CreateFileW(
-                PipeName,
-                GENERIC_READ | GENERIC_WRITE,
-                0,
-                nullptr,
-                OPEN_EXISTING,
-                0,
-                nullptr
-            );
-
-            if (Handle != INVALID_HANDLE_VALUE)
+            if (!ConnectToServer())
             {
-                break;
+                if (!bStopRequested)
+                {
+                    FPlatformProcess::Sleep(0.5f);
+                }
+                continue;
             }
 
-            WaitNamedPipeW(PipeName, 1000);
-            FPlatformProcess::Sleep(0.1f);
-        }
+            if (!bStaticSnapshotReceived)
+            {
+                FString StaticSnapshotResponse;
+                const double StaticSnapshotRequestStartSeconds = FPlatformTime::Seconds();
+                if (SendRequest("{\"type\":\"getStaticObjectSnapshot\"}\n", StaticSnapshotResponse, 120.0))
+                {
+                    const double StaticSnapshotRequestMs =
+                        (FPlatformTime::Seconds() - StaticSnapshotRequestStartSeconds) * 1000.0;
+                    const int32 StaticSnapshotCharacters = StaticSnapshotResponse.Len();
+                    TSharedPtr<FString, ESPMode::ThreadSafe> StaticSnapshotData =
+                        MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(StaticSnapshotResponse));
+                    StaticObjectSnapshotQueue.Enqueue(StaticSnapshotData);
+                    bStaticSnapshotReceived = true;
+                    UE_LOG(LogTemp, Display,
+                        TEXT("[OpenBVE IPC PERF] Static snapshot transfer: %.1f ms | %d characters"),
+                        StaticSnapshotRequestMs, StaticSnapshotCharacters);
+                }
+                else
+                {
+                    if (!bStopRequested)
+                    {
+                        UE_LOG(LogTemp, Warning,
+                            TEXT("[OpenBVE IPC] Static snapshot failed; reconnecting and retrying."));
+                    }
+                    CloseConnection();
+                    continue;
+                }
+            }
 
-        if (bStopRequested)
-        {
-            return 0;
-        }
+            bool bReconnectRequested = false;
 
-        if (Handle == INVALID_HANDLE_VALUE)
-        {
-            UE_LOG(
-                LogTemp,
-                Error,
-                TEXT("[OpenBVE IPC] Connection failed.")
-            );
+            while (!bStopRequested && !bReconnectRequested)
+            {
+                FString Command;
+                while (CommandQueue.Dequeue(Command))
+                {
+                    FTCHARToUTF8 Converted(*Command);
+                    FString CommandResponse;
+                    if (SendRequest(Converted.Get(), CommandResponse, 15.0))
+                    {
+                        UE_LOG(LogTemp, Display, TEXT("[OpenBVE IPC] Control response: %s"), *CommandResponse);
+                    }
+                    else
+                    {
+                        if (!bStopRequested)
+                        {
+                            UE_LOG(LogTemp, Error,
+                                TEXT("[OpenBVE IPC] Control request failed; preserving command and reconnecting."));
+                            CommandQueue.Enqueue(Command);
+                            bReconnectRequested = true;
+                        }
+                        break;
+                    }
+                }
 
-            return 0;
-        }
+                if (bStopRequested || bReconnectRequested)
+                {
+                    break;
+                }
 
-        PipeHandle = Handle;
+                constexpr int32 MaxTextureRequestsPerCycle = 8;
+                int32 TextureRequestsThisCycle = 0;
+                int64 TextureResponseCharactersThisCycle = 0;
+                const double TextureBatchStartSeconds = FPlatformTime::Seconds();
+                FString TextureRequest;
 
-        UE_LOG(
-            LogTemp,
-            Display,
-            TEXT("[OpenBVE IPC] Worker connected.")
-        );
+                while (TextureRequestsThisCycle < MaxTextureRequestsPerCycle &&
+                    TextureRequestQueue.Dequeue(TextureRequest))
+                {
+                    TextureRequestsQueuedCount.fetch_sub(1, std::memory_order_relaxed);
+                    FTCHARToUTF8 Converted(*TextureRequest);
+                    FString TextureResponse;
 
-        FString PingResponse;
+                    if (SendRequest(Converted.Get(), TextureResponse, 45.0))
+                    {
+                        TextureResponseQueue.Enqueue(TextureResponse);
+                        ++TextureRequestsThisCycle;
+                        ++TotalTextureRequestsSent;
+                        TextureResponseCharactersThisCycle += TextureResponse.Len();
+                        TotalTextureResponseCharacters += TextureResponse.Len();
+                    }
+                    else
+                    {
+                        if (!bStopRequested)
+                        {
+                            UE_LOG(LogTemp, Error,
+                                TEXT("[OpenBVE IPC] Texture request failed; preserving and retrying after reconnect: %s"),
+                                *TextureRequest);
+                            TextureRequestQueue.Enqueue(TextureRequest);
+                            TextureRequestsQueuedCount.fetch_add(1, std::memory_order_relaxed);
+                            bReconnectRequested = true;
+                        }
+                        break;
+                    }
+                }
 
-        if (!SendRequest(
-            "{\"type\":\"ping\"}\n",
-            PingResponse))
-        {
-            UE_LOG(
-                LogTemp,
-                Error,
-                TEXT("[OpenBVE IPC] Ping failed.")
-            );
+                const double TextureBatchMs =
+                    (FPlatformTime::Seconds() - TextureBatchStartSeconds) * 1000.0;
+                if (bStopRequested || bReconnectRequested)
+                {
+                    break;
+                }
+
+                const double StateRequestStartSeconds = FPlatformTime::Seconds();
+                FString StateResponse;
+                if (!SendRequest("{\"type\":\"getState\"}\n", StateResponse, 15.0))
+                {
+                    if (!bStopRequested)
+                    {
+                        UE_LOG(LogTemp, Error,
+                            TEXT("[OpenBVE IPC] State request failed; reconnecting."));
+                        bReconnectRequested = true;
+                    }
+                    break;
+                }
+
+                ResponseQueue.Enqueue(StateResponse);
+                const double StateRequestMs =
+                    (FPlatformTime::Seconds() - StateRequestStartSeconds) * 1000.0;
+
+                const bool bTextureQueueHasPendingRequests =
+                    TextureRequestsQueuedCount.load(std::memory_order_relaxed) > 0;
+                const bool bTrainSnapshotDeferred =
+                    TextureRequestsThisCycle > 0 || bTextureQueueHasPendingRequests;
+                const double CurrentTime = FPlatformTime::Seconds();
+
+                if (!bTrainSnapshotDeferred && CurrentTime - LastSnapshotRequestTime >= 1.0)
+                {
+                    FString TrainSnapshotResponse;
+                    if (SendRequest(
+                        "{\"type\":\"getTrainObjectSnapshot\"}\n",
+                        TrainSnapshotResponse,
+                        120.0))
+                    {
+                        const int32 TrainSnapshotCharacters = TrainSnapshotResponse.Len();
+                        TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
+                            MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
+                        TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
+                        UE_LOG(LogTemp, Display,
+                            TEXT("[OpenBVE IPC] Train-object snapshot received (%d characters)."),
+                            TrainSnapshotCharacters);
+                        LastSnapshotRequestTime = FPlatformTime::Seconds();
+                    }
+                    else
+                    {
+                        if (!bStopRequested)
+                        {
+                            UE_LOG(LogTemp, Warning,
+                                TEXT("[OpenBVE IPC] Train snapshot request failed; reconnecting."));
+                            bReconnectRequested = true;
+                        }
+                        break;
+                    }
+                }
+
+                const double TelemetryTime = FPlatformTime::Seconds();
+                if (TelemetryTime - LastTextureTelemetryTime >= 2.0)
+                {
+                    const int32 QueuedTextureRequests =
+                        TextureRequestsQueuedCount.load(std::memory_order_relaxed);
+                    UE_LOG(LogTemp, Display,
+                        TEXT("[OpenBVE IPC PERF] Texture queue: %d | Sent total: %lld | Response characters total: %lld | Last batch: %d requests / %.1f ms / %lld characters | State request: %.1f ms | Train snapshot deferred: %d"),
+                        QueuedTextureRequests,
+                        TotalTextureRequestsSent,
+                        TotalTextureResponseCharacters,
+                        TextureRequestsThisCycle,
+                        TextureBatchMs,
+                        TextureResponseCharactersThisCycle,
+                        StateRequestMs,
+                        bTrainSnapshotDeferred ? 1 : 0);
+                    LastTextureTelemetryTime = TelemetryTime;
+                }
+
+                if (!bStopRequested && !bReconnectRequested)
+                {
+                    const float SleepSeconds =
+                        TextureRequestsThisCycle == MaxTextureRequestsPerCycle ? 0.005f : 0.05f;
+                    FPlatformProcess::Sleep(SleepSeconds);
+                }
+            }
 
             CloseConnection();
-            return 0;
-        }
-
-        UE_LOG(
-            LogTemp,
-            Display,
-            TEXT("[OpenBVE IPC] Ping successful.")
-        );
-
-        // Request the static-object snapshot once after connecting.
-        // The snapshot can be much larger than ordinary train-state responses.
-        FString StaticSnapshotResponse;
-        const double StaticSnapshotRequestStartSeconds = FPlatformTime::Seconds();
-        if (SendRequest(
-            "{\"type\":\"getStaticObjectSnapshot\"}\n",
-            StaticSnapshotResponse))
-        {
-            const double StaticSnapshotRequestMs =
-                (FPlatformTime::Seconds() - StaticSnapshotRequestStartSeconds) * 1000.0;
-            const int32 StaticSnapshotCharacters = StaticSnapshotResponse.Len();
-            TSharedPtr<FString, ESPMode::ThreadSafe> StaticSnapshotData =
-                MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(StaticSnapshotResponse));
-            StaticObjectSnapshotQueue.Enqueue(StaticSnapshotData);
-            UE_LOG(
-                LogTemp,
-                Display,
-                TEXT("[OpenBVE IPC PERF] Static snapshot transfer: %.1f ms | %d characters"),
-                StaticSnapshotRequestMs,
-                StaticSnapshotCharacters
-            );
-        }
-        else
-        {
-            UE_LOG(
-                LogTemp,
-                Warning,
-                TEXT("[OpenBVE IPC] Static-object snapshot request failed. Train-state polling will continue.")
-            );
-        }
-
-        while (!bStopRequested)
-        {
-            // Process queued control commands first.
-
-            FString Command;
-
-            while (CommandQueue.Dequeue(Command))
+            if (bReconnectRequested && !bStopRequested)
             {
-                FTCHARToUTF8 Converted(*Command);
-
-                FString CommandResponse;
-
-                if (SendRequest(
-                    Converted.Get(),
-                    CommandResponse))
-                {
-                    UE_LOG(
-                        LogTemp,
-                        Display,
-                        TEXT("[OpenBVE IPC] Control response: %s"),
-                        *CommandResponse
-                    );
-                }
-                else
-                {
-                    UE_LOG(
-                        LogTemp,
-                        Error,
-                        TEXT("[OpenBVE IPC] Control request failed.")
-                    );
-
-                    bStopRequested = true;
-                    break;
-                }
-            }
-
-            if (bStopRequested)
-            {
-                break;
-            }
-
-            // Prioritize texture transfer in bounded batches. State polling still
-            // runs after each batch, but expensive train snapshots are deferred
-            // until the texture queue has drained.
-            constexpr int32 MaxTextureRequestsPerCycle = 8;
-            int32 TextureRequestsThisCycle = 0;
-            int64 TextureResponseCharactersThisCycle = 0;
-            const double TextureBatchStartSeconds = FPlatformTime::Seconds();
-            FString TextureRequest;
-
-            while (TextureRequestsThisCycle < MaxTextureRequestsPerCycle &&
-                TextureRequestQueue.Dequeue(TextureRequest))
-            {
-                TextureRequestsQueuedCount.fetch_sub(1, std::memory_order_relaxed);
-                FTCHARToUTF8 Converted(*TextureRequest);
-
-                FString TextureResponse;
-                if (SendRequest(
-                    Converted.Get(),
-                    TextureResponse))
-                {
-                    TextureResponseQueue.Enqueue(TextureResponse);
-                    ++TextureRequestsThisCycle;
-                    ++TotalTextureRequestsSent;
-                    TextureResponseCharactersThisCycle += TextureResponse.Len();
-                    TotalTextureResponseCharacters += TextureResponse.Len();
-                }
-                else
-                {
-                    UE_LOG(
-                        LogTemp,
-                        Error,
-                        TEXT("[OpenBVE IPC] Texture request failed: %s"),
-                        *TextureRequest
-                    );
-
-                    bStopRequested = true;
-                    break;
-                }
-            }
-
-            const double TextureBatchMs =
-                (FPlatformTime::Seconds() - TextureBatchStartSeconds) * 1000.0;
-
-            if (bStopRequested)
-            {
-                break;
-            }
-
-            // Keep simulation-state updates alive between texture batches.
-            const double StateRequestStartSeconds = FPlatformTime::Seconds();
-            FString StateResponse;
-
-            if (!SendRequest(
-                "{\"type\":\"getState\"}\n",
-                StateResponse))
-            {
-                UE_LOG(
-                    LogTemp,
-                    Error,
-                    TEXT("[OpenBVE IPC] State request failed.")
-                );
-
-                break;
-            }
-
-            ResponseQueue.Enqueue(StateResponse);
-            const double StateRequestMs =
-                (FPlatformTime::Seconds() - StateRequestStartSeconds) * 1000.0;
-
-            // Train snapshots can be very large and block the sequential pipe
-            // server. Only request one when this cycle was idle and no queued
-            // texture work remains.
-            const bool bTextureQueueHasPendingRequests =
-                TextureRequestsQueuedCount.load(std::memory_order_relaxed) > 0;
-            const bool bTrainSnapshotDeferred =
-                TextureRequestsThisCycle > 0 || bTextureQueueHasPendingRequests;
-            const double CurrentTime = FPlatformTime::Seconds();
-
-            if (!bTrainSnapshotDeferred &&
-                CurrentTime - LastSnapshotRequestTime >= 1.0)
-            {
-                FString TrainSnapshotResponse;
-
-                if (SendRequest(
-                    "{\"type\":\"getTrainObjectSnapshot\"}\n",
-                    TrainSnapshotResponse))
-                {
-                    const int32 TrainSnapshotCharacters = TrainSnapshotResponse.Len();
-                    TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
-                        MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
-                    TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
-
-                    UE_LOG(
-                        LogTemp,
-                        Display,
-                        TEXT("[OpenBVE IPC] Train-object snapshot received (%d characters)."),
-                        TrainSnapshotCharacters
-                    );
-                }
-                else
-                {
-                    UE_LOG(
-                        LogTemp,
-                        Warning,
-                        TEXT("[OpenBVE IPC] Train-object snapshot request failed.")
-                    );
-                }
-
-                LastSnapshotRequestTime = FPlatformTime::Seconds();
-            }
-
-            // Emit a compact progress report every two seconds so a stalled
-            // transfer can be distinguished from slow decode or texture upload.
-            const double TelemetryTime = FPlatformTime::Seconds();
-            if (TelemetryTime - LastTextureTelemetryTime >= 2.0)
-            {
-                const int32 QueuedTextureRequests =
-                    TextureRequestsQueuedCount.load(std::memory_order_relaxed);
-
-                UE_LOG(
-                    LogTemp,
-                    Display,
-                    TEXT("[OpenBVE IPC PERF] Texture queue: %d | Sent total: %lld | Response characters total: %lld | Last batch: %d requests / %.1f ms / %lld characters | State request: %.1f ms | Train snapshot deferred: %d"),
-                    QueuedTextureRequests,
-                    TotalTextureRequestsSent,
-                    TotalTextureResponseCharacters,
-                    TextureRequestsThisCycle,
-                    TextureBatchMs,
-                    TextureResponseCharactersThisCycle,
-                    StateRequestMs,
-                    bTrainSnapshotDeferred ? 1 : 0
-                );
-
-                LastTextureTelemetryTime = TelemetryTime;
-            }
-
-            // Keep a short pause after full batches so texture requests are
-            // serviced promptly; retain the normal idle polling cadence otherwise.
-            if (!bStopRequested)
-            {
-                const float SleepSeconds =
-                    TextureRequestsThisCycle == MaxTextureRequestsPerCycle
-                    ? 0.005f
-                    : 0.05f;
-
-                FPlatformProcess::Sleep(SleepSeconds);
+                UE_LOG(LogTemp, Warning,
+                    TEXT("[OpenBVE IPC] Reconnecting after transport failure; queued requests are retained."));
+                FPlatformProcess::Sleep(0.25f);
             }
         }
-
-        CloseConnection();
-
 #endif
-
+        CloseConnection();
         return 0;
     }
 
@@ -403,6 +310,52 @@ public:
 
 private:
 
+#if PLATFORM_WINDOWS
+    bool ConnectToServer()
+    {
+        const wchar_t* PipeName = L"\\\\.\\pipe\\OpenBVE.Unreal";
+        HANDLE Handle = INVALID_HANDLE_VALUE;
+
+        while (!bStopRequested)
+        {
+            Handle = CreateFileW(
+                PipeName, GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                OPEN_EXISTING, 0, nullptr);
+
+            if (Handle != INVALID_HANDLE_VALUE)
+            {
+                break;
+            }
+
+            WaitNamedPipeW(PipeName, 1000);
+            FPlatformProcess::Sleep(0.1f);
+        }
+
+        if (bStopRequested || Handle == INVALID_HANDLE_VALUE)
+        {
+            return false;
+        }
+
+        PipeHandle = Handle;
+        UE_LOG(LogTemp, Display, TEXT("[OpenBVE IPC] Worker connected."));
+
+        FString PingResponse;
+        if (!SendRequest("{\"type\":\"ping\"}\n", PingResponse, 10.0))
+        {
+            if (!bStopRequested)
+            {
+                UE_LOG(LogTemp, Error,
+                    TEXT("[OpenBVE IPC] Ping failed; connection will be retried."));
+            }
+            CloseConnection();
+            return false;
+        }
+
+        UE_LOG(LogTemp, Display, TEXT("[OpenBVE IPC] Ping successful."));
+        return true;
+    }
+#endif
+
     FThreadSafeBool bStopRequested = false;
 
     TQueue<FString, EQueueMode::Mpsc> CommandQueue;
@@ -423,7 +376,8 @@ private:
 
     bool SendRequest(
         const char* Request,
-        FString& OutResponse
+        FString& OutResponse,
+        double ResponseTimeoutSeconds = 30.0
     )
     {
         if (PipeHandle == INVALID_HANDLE_VALUE)
@@ -468,10 +422,13 @@ private:
         TArray<char> Response;
         Response.Reserve(64 * 1024);
 
-        // Static-object snapshots can be several megabytes. Keep a hard limit
-        // to avoid unbounded allocation if the pipe sends malformed data.
+        // Snapshot responses can be large, but an incomplete response must not
+        // block the sole IPC worker indefinitely.
         constexpr int32 MaxResponseBytes = 64 * 1024 * 1024;
+        const double ResponseStartSeconds = FPlatformTime::Seconds();
         bool bReceivedNewline = false;
+        bool bTimedOut = false;
+        bool bPipeError = false;
 
         while (!bStopRequested && Response.Num() < MaxResponseBytes)
         {
@@ -488,11 +445,24 @@ private:
 
             if (!PeekResult)
             {
-                return false;
+                const DWORD ErrorCode = GetLastError();
+                if (!bStopRequested)
+                {
+                    UE_LOG(LogTemp, Error,
+                        TEXT("[OpenBVE IPC] PeekNamedPipe failed. Error: %lu | Received bytes: %d"),
+                        ErrorCode, Response.Num());
+                }
+                bPipeError = true;
+                break;
             }
 
             if (AvailableBytes == 0)
             {
+                if (FPlatformTime::Seconds() - ResponseStartSeconds >= ResponseTimeoutSeconds)
+                {
+                    bTimedOut = true;
+                    break;
+                }
                 FPlatformProcess::Sleep(0.001f);
                 continue;
             }
@@ -523,7 +493,15 @@ private:
 
             if (!ReadResult || BytesRead == 0)
             {
-                return false;
+                const DWORD ErrorCode = GetLastError();
+                if (!bStopRequested)
+                {
+                    UE_LOG(LogTemp, Error,
+                        TEXT("[OpenBVE IPC] ReadFile failed. Error: %lu | Received bytes: %d"),
+                        ErrorCode, Response.Num());
+                }
+                bPipeError = true;
+                break;
             }
 
             int32 NewlineIndex = INDEX_NONE;
@@ -550,14 +528,26 @@ private:
                 break;
             }
         }
+        if (bStopRequested)
+        {
+            // Intentional shutdown is not a transport failure.
+            return false;
+        }
+
         if (!bReceivedNewline)
         {
-            UE_LOG(LogTemp, Error,
-                TEXT("[OpenBVE IPC DEBUG] Response ended without newline. Bytes: %d"),
-                Response.Num());
-        }
-        if (!bReceivedNewline || bStopRequested)
-        {
+            if (bTimedOut)
+            {
+                UE_LOG(LogTemp, Error,
+                    TEXT("[OpenBVE IPC] Response timeout after %.1f seconds. Bytes received: %d"),
+                    ResponseTimeoutSeconds, Response.Num());
+            }
+            else if (!bPipeError)
+            {
+                UE_LOG(LogTemp, Error,
+                    TEXT("[OpenBVE IPC] Response exceeded %d-byte limit without newline."),
+                    MaxResponseBytes);
+            }
             return false;
         }
 
