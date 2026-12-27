@@ -1343,7 +1343,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     }
 
     const double SnapshotBuildStartSeconds = FPlatformTime::Seconds();
-    TSet<int32> SnapshotInstanceIds;
 
     int32 InteriorInstancesInSnapshot = 0;
     int32 ExistingInteriorInstances = 0;
