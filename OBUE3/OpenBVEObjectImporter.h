@@ -225,6 +225,9 @@ private:
     TArray<TObjectPtr<UProceduralMeshComponent>> ImportedTrainInteriorComponents;
 
     TMap<int32, TObjectPtr<UProceduralMeshComponent>> ImportedTrainComponentsByInstanceId;
+    // Tracks the mesh assigned to each stable train instance ID. Animated group
+    // changes can replace an element's prototype without changing its identity.
+    TMap<int32, int32> ImportedTrainMeshIdsByInstanceId;
 
     FVector ConvertOpenBVEPosition(const FVector& Value) const;
     FVector ConvertOpenBVENormal(const FVector& Value) const;
