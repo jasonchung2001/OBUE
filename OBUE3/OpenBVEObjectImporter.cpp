@@ -341,7 +341,6 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
 
             ++TextureDecodeCompletionsTotal;
             ++TextureDecodeCompletionsSinceTelemetry;
-            TextureDecodeMsTotal += Prepared.DecodeMs;
             TextureDecodeMsSinceTelemetry += Prepared.DecodeMs;
             TextureDecodeMsMax = FMath::Max(TextureDecodeMsMax, Prepared.DecodeMs);
 
@@ -397,9 +396,7 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                     ++TexturesCreatedTotal;
                     ++TexturesCreatedSinceTelemetry;
                     const int64 TextureBytes = StoredPixels->RGBA.Num();
-                    TextureBytesCreatedTotal += TextureBytes;
                     TextureBytesCreatedSinceTelemetry += TextureBytes;
-                    TextureCreateMsTotal += TextureCreateMs;
                     TextureCreateMsSinceTelemetry += TextureCreateMs;
                     TextureCreateMsMax = FMath::Max(TextureCreateMsMax, TextureCreateMs);
                 }
