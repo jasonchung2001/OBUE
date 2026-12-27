@@ -184,6 +184,9 @@ public:
     // the IPC worker, actor, importer, and background parser.
     TSharedPtr<FString, ESPMode::ThreadSafe> StaticObjectSnapshotJson;
 
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Connection")
+    int64 SessionGeneration = 0;
+
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
     bool StaticObjectSnapshotReceived = false;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
@@ -243,6 +246,7 @@ protected:
 private:
 
     std::atomic<bool> bSnapshotImportInProgress{ false };
+    std::atomic<int64> WorkerSessionGeneration{ 0 };
     std::atomic<int32> PendingSnapshotHandoffCount{ 0 };
 
     FOpenBVEIpcWorker* Worker = nullptr;
