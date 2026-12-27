@@ -185,6 +185,7 @@ private:
     // and permanently failed IDs are allowed to import without their texture.
     TMap<FString, double> TextureRequestLastSentSeconds;
     TMap<FString, int32> TextureRequestAttempts;
+    TSet<FString> TextureRequestsRequirePixels;
     TSet<FString> FailedTextureIds;
     static constexpr double TextureRequestTimeoutSeconds = 10.0;
     static constexpr int32 MaxTextureRequestAttempts = 3;
