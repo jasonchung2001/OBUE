@@ -14,6 +14,8 @@ namespace OpenBveApi.Objects
 		private Matrix4D _scale;
 		/// <summary>The rotation matrix to be applied</summary>
 		private Matrix4D _rotate;
+		/// <summary>Synchronizes access to the transform components and cached model matrix.</summary>
+		private readonly object modelMatrixLock = new object();
 		/// <summary>The world position vector</summary>
 		public Vector3 WorldPosition;
 		/// <summary>A value between 0 (daytime) and 255 (nighttime).</summary>
@@ -27,31 +29,58 @@ namespace OpenBveApi.Objects
 		/// <summary>The translation matrix to be applied</summary>
 		public Matrix4D Translation
 		{
-			get => _translation;
+			get
+			{
+				lock (modelMatrixLock)
+				{
+					return _translation;
+				}
+			}
 			set
 			{
-				_translation = value;
-				updateModelMatrix = true;
+				lock (modelMatrixLock)
+				{
+					_translation = value;
+					updateModelMatrix = true;
+				}
 			}
 		}
 		/// <summary>The scale matrix to be applied</summary>
 		public Matrix4D Scale
 		{
-			get => _scale;
+			get
+			{
+				lock (modelMatrixLock)
+				{
+					return _scale;
+				}
+			}
 			set
 			{
-				_scale = value;
-				updateModelMatrix = true;
+				lock (modelMatrixLock)
+				{
+					_scale = value;
+					updateModelMatrix = true;
+				}
 			}
 		}
 		/// <summary>The rotation matrix to be applied</summary>
 		public Matrix4D Rotate
 		{
-			get => _rotate;
+			get
+			{
+				lock (modelMatrixLock)
+				{
+					return _rotate;
+				}
+			}
 			set
 			{
-				_rotate = value;
-				updateModelMatrix = true;
+				lock (modelMatrixLock)
+				{
+					_rotate = value;
+					updateModelMatrix = true;
+				}
 			}
 		}
 
@@ -63,14 +92,17 @@ namespace OpenBveApi.Objects
 		{
 			get
 			{
-				if(updateModelMatrix == false)
+				lock (modelMatrixLock)
 				{
+					if (updateModelMatrix == false)
+					{
+						return modelMatrix;
+					}
+
+					modelMatrix = _scale * _rotate * _translation;
+					updateModelMatrix = false;
 					return modelMatrix;
 				}
-
-				updateModelMatrix = false;
-				modelMatrix = _scale * _rotate * _translation;
-				return modelMatrix;
 			}
 		}
 
