@@ -734,6 +734,7 @@ void AOpenBVEObjectImporter::ClearImportedObjects()
     ImportedTrainComponents.Reset();
     ImportedTrainInteriorComponents.Reset();
     ImportedTrainComponentsByInstanceId.Reset();
+    ImportedTrainMeshIdsByInstanceId.Reset();
 
     CachedSceneryRoot.Reset();
     CachedTrainRoot.Reset();
@@ -1705,6 +1706,39 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             static_cast<int32>(InstanceIdNumber);
 
         SnapshotInstanceIds.Add(InstanceId);
+
+        // A stable train element may switch prototypes when an animated
+        // additional group changes. Never keep the old mesh under the new ID.
+        if (bTrainSnapshot)
+        {
+            const int32 IncomingMeshId = static_cast<int32>(MeshIdNumber);
+            const int32* ExistingMeshId =
+                ImportedTrainMeshIdsByInstanceId.Find(InstanceId);
+            if (ExistingMeshId && *ExistingMeshId != IncomingMeshId)
+            {
+                if (TObjectPtr<UProceduralMeshComponent>* ExistingComponent =
+                    TargetComponentsByInstanceId.Find(InstanceId))
+                {
+                    UProceduralMeshComponent* Component = ExistingComponent->Get();
+                    if (IsValid(Component))
+                    {
+                        TargetComponents.Remove(Component);
+                        ImportedTrainInteriorComponents.Remove(Component);
+                        Component->DestroyComponent();
+                    }
+                }
+
+                TargetComponentsByInstanceId.Remove(InstanceId);
+                ImportedTrainMeshIdsByInstanceId.Remove(InstanceId);
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("[OpenBVE Train Objects] Rebuilding instance %d because mesh changed (%d -> %d)."),
+                    InstanceId,
+                    *ExistingMeshId,
+                    IncomingMeshId);
+            }
+        }
         double DaytimeNighttimeBlendValue = 0.0;
 
         Instance->TryGetNumberField(
@@ -1766,15 +1800,14 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     FVector OpenBVEPosition = FVector::ZeroVector;
                     bool bHasPosition = false;
 
-                    // Train-object Position offsets are stored in the model
-                    // matrix translation. Scenery continues to use worldPosition.
-                    if (bHasModelMatrix)
+                    // Train object placement is encoded in the model-matrix
+                    // translation. Scenery placement comes from worldPosition.
+                    if (bTrainSnapshot && bHasModelMatrix)
                     {
                         OpenBVEPosition = FVector(
                             ModelMatrixValues[12],
                             ModelMatrixValues[13],
                             -ModelMatrixValues[14]);
-
                         bHasPosition = true;
                     }
                     else if (ReadNumberArray(
@@ -1787,6 +1820,15 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                             PositionValues[0],
                             PositionValues[1],
                             PositionValues[2]);
+                        bHasPosition = true;
+                    }
+                    else if (bHasModelMatrix)
+                    {
+                        // Compatibility fallback for snapshots without worldPosition.
+                        OpenBVEPosition = FVector(
+                            ModelMatrixValues[12],
+                            ModelMatrixValues[13],
+                            -ModelMatrixValues[14]);
                         bHasPosition = true;
                     }
 
@@ -2696,30 +2738,48 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 ModelMatrixValues[14]
             );
         }
-        // Use the complete modelMatrix translation for scenery.
-// Animated state offsets are included in this translation.
-// Preserve the existing train-object convention.
-        FVector OpenBVEPosition;
+        // Keep creation and update paths on the same placement convention:
+        // train objects use model-matrix translation; scenery uses worldPosition.
+        FVector OpenBVEPosition = FVector::ZeroVector;
+        bool bHasPosition = false;
+        const bool bHasModelMatrix = ModelMatrixValues.Num() >= 16;
 
-        if (ModelMatrixValues.Num() >= 16)
+        if (bTrainSnapshot && bHasModelMatrix)
         {
             OpenBVEPosition = FVector(
                 ModelMatrixValues[12],
                 ModelMatrixValues[13],
                 -ModelMatrixValues[14]);
+            bHasPosition = true;
         }
-        else
+        else if (ReadNumberArray(
+            Instance,
+            TEXT("worldPosition"),
+            PositionValues) &&
+            PositionValues.Num() >= 3)
         {
             OpenBVEPosition = FVector(
                 PositionValues[0],
                 PositionValues[1],
                 PositionValues[2]);
+            bHasPosition = true;
         }
-        
+        else if (bHasModelMatrix)
+        {
+            // Compatibility fallback for snapshots without worldPosition.
+            OpenBVEPosition = FVector(
+                ModelMatrixValues[12],
+                ModelMatrixValues[13],
+                -ModelMatrixValues[14]);
+            bHasPosition = true;
+        }
 
-        ProcMesh->SetWorldLocation(
-            GetActorTransform().TransformPosition(
-                ConvertOpenBVEPosition(OpenBVEPosition)));
+        if (bHasPosition)
+        {
+            ProcMesh->SetWorldLocation(
+                GetActorTransform().TransformPosition(
+                    ConvertOpenBVEPosition(OpenBVEPosition)));
+        }
 
         // Read the OpenBVE model matrix.
         //TArray<double> ModelMatrixValues;
@@ -2792,6 +2852,12 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         TargetComponentsByInstanceId.Add(
             static_cast<int32>(InstanceIdNumber),
             ProcMesh);
+        if (bTrainSnapshot)
+        {
+            ImportedTrainMeshIdsByInstanceId.Add(
+                static_cast<int32>(InstanceIdNumber),
+                static_cast<int32>(MeshIdNumber));
+        }
 
         ++DebugCreatedComponent;
         ++ImportedInstanceCount;
@@ -2843,6 +2909,10 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         }
 
         TargetComponentsByInstanceId.Remove(InstanceId);
+        if (bTrainSnapshot)
+        {
+            ImportedTrainMeshIdsByInstanceId.Remove(InstanceId);
+        }
     }
 
     ImportedInstanceCount = TargetComponentsByInstanceId.Num();
