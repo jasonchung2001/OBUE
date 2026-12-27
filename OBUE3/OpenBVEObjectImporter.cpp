@@ -522,7 +522,7 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                     TEXT("[OpenBVE PERF] SNAPSHOT ACTIVATE | %s | Revision: %d | JSON: %d characters | Move: %.3f ms"),
                     bActiveSnapshotIsTrain ? TEXT("TRAIN") : TEXT("SCENERY"),
                     ActiveSnapshotRevision,
-                    (ActiveSnapshotJson.IsValid() ? ActiveSnapshotJson->Len() : 0), ,
+                    (ActiveSnapshotJson.IsValid() ? ActiveSnapshotJson->Len() : 0), 
                     (FPlatformTime::Seconds() - SnapshotActivationStartSeconds) * 1000.0);
             }
             // Otherwise, process a pending train snapshot.
@@ -828,9 +828,13 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     TSharedPtr<FJsonObject> Root = CachedRoot;
     const double SnapshotPreparationStartSeconds = FPlatformTime::Seconds();
 
-    UE_LOG(LogTemp, Warning,
+    UE_LOG(
+        LogTemp,
+        Warning,
         TEXT("[OpenBVE Objects] Preparing %s snapshot revision %d. Original JSON length: %d"),
         bTrainSnapshot ? TEXT("TRAIN") : TEXT("SCENERY"),
+        CurrentRevision,
+        CachedSnapshotJsonLength);
         
         
 
