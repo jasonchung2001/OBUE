@@ -832,7 +832,20 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
         return;
     }
 
-    SessionGeneration = WorkerSessionGeneration.load(std::memory_order_acquire);
+    const int64 NewSessionGeneration = WorkerSessionGeneration.load(std::memory_order_acquire);
+    if (NewSessionGeneration > 0 && SessionGeneration != NewSessionGeneration)
+    {
+        UE_LOG(LogTemp, Warning,
+            TEXT("[OpenBVE IPC] Applying session change %lld -> %lld before snapshot handoff."),
+            SessionGeneration, NewSessionGeneration);
+        SessionGeneration = NewSessionGeneration;
+        StaticObjectSnapshotJson.Reset();
+        TrainObjectSnapshotJson.Reset();
+        StaticObjectSnapshotReceived = false;
+        TrainObjectSnapshotReceived = false;
+        StaticObjectSnapshotRevision = 0;
+        TrainObjectSnapshotRevision = 0;
+    }
 
     const double SnapshotHandoffStartSeconds = FPlatformTime::Seconds();
     int32 SnapshotHandoffs = 0;
