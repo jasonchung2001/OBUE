@@ -1742,40 +1742,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     // Additive materials retain their dedicated blend-mode template.
                     ParentMaterial = AdditiveMaterialTemplate.Get();
                 }
-                else if (bTrainSnapshot && !NighttimeTextureId.IsEmpty())
-                {
-                    // Train faces with a nighttime texture use unlit shading so
-                    // their daytime/nighttime texture appearance is not affected
-                    // by scene lighting or received shadows.
-                    if (bHasMaterialAlpha &&
-                        IsValid(TranslucentUnlitMaterialTemplate))
-                    {
-                        ParentMaterial = TranslucentUnlitMaterialTemplate.Get();
-                    }
-                    else if (bUseTextureAlpha &&
-                        IsValid(MaskedUnlitMaterialTemplate))
-                    {
-                        ParentMaterial = MaskedUnlitMaterialTemplate.Get();
-                    }
-                    else if (IsValid(UnlitMaterialTemplate))
-                    {
-                        ParentMaterial = UnlitMaterialTemplate.Get();
-                    }
-                    else if (bUseTextureAlpha &&
-                        IsValid(MaskedDitherMaterialTemplate))
-                    {
-                        ParentMaterial = MaskedDitherMaterialTemplate.Get();
-                    }
-                    else if ((bHasMaterialAlpha || bUseTextureAlpha) &&
-                        IsValid(TranslucentMaterialTemplate))
-                    {
-                        ParentMaterial = TranslucentMaterialTemplate.Get();
-                    }
-                    else if (IsValid(TexturedMaterialTemplate))
-                    {
-                        ParentMaterial = TexturedMaterialTemplate.Get();
-                    }
-                }
                 else if (bTrainSnapshot)
                 {
                     // Train faces without a nighttime texture remain lit and
