@@ -81,7 +81,7 @@ private:
     bool bSnapshotProcessingActive = false;
     bool bActiveSnapshotIsTrain = false;
     int32 ActiveSnapshotRevision = INDEX_NONE;
-    FString ActiveSnapshotJson;
+    TSharedPtr<FString, ESPMode::ThreadSafe> ActiveSnapshotJson;
 
     // Snapshot JSON is deserialized on a worker thread. Only the game-thread
     // completion callback updates the parsed-root caches below.
@@ -109,7 +109,7 @@ private:
     void ImportTrainSnapshot();
 
     void ImportSnapshotFromJson(
-        FString& SnapshotJson,
+        TSharedPtr<FString, ESPMode::ThreadSafe>& SnapshotJson,
         bool bTrainSnapshot,
         int32 SnapshotRevision);
 
