@@ -123,6 +123,8 @@ public:
                     if (SendRequest(Converted.Get(), TextureResponse, 25.0))
                     {
                         TextureResponseQueue.Enqueue(TextureResponse);
+                        TextureResponsesPendingCount.fetch_add(1, std::memory_order_relaxed);
+                        TotalTextureResponsesReceived.fetch_add(1, std::memory_order_relaxed);
                         ++TextureRequestsThisCycle;
                         ++TotalTextureRequestsSent;
                         TextureResponseCharactersThisCycle += TextureResponse.Len();
@@ -138,6 +140,7 @@ public:
                             // The importer owns per-texture retry limits and will
                             // enqueue this ID again. Do not duplicate its in-flight
                             // request here; retain all other queued requests.
+                            TotalTextureRequestFailures.fetch_add(1, std::memory_order_relaxed);
                             bReconnectRequested = true;
                         }
                         break;
@@ -209,9 +212,13 @@ public:
                     const int32 QueuedTextureRequests =
                         TextureRequestsQueuedCount.load(std::memory_order_relaxed);
                     UE_LOG(LogTemp, Display,
-                        TEXT("[OpenBVE IPC PERF] Texture queue: %d | Sent total: %lld | Response characters total: %lld | Last batch: %d requests / %.1f ms / %lld characters | State request: %.1f ms | Train snapshot deferred: %d"),
+                        TEXT("[OpenBVE IPC PERF] Texture queue: %d | Responses pending: %d | Queued total: %lld | Sent total: %lld | Responses total: %lld | Failed total: %lld | Response characters total: %lld | Last batch: %d requests / %.1f ms / %lld characters | State request: %.1f ms | Train snapshot deferred: %d"),
                         QueuedTextureRequests,
+                        TextureResponsesPendingCount.load(std::memory_order_relaxed),
+                        TotalTextureRequestsQueued.load(std::memory_order_relaxed),
                         TotalTextureRequestsSent,
+                        TotalTextureResponsesReceived.load(std::memory_order_relaxed),
+                        TotalTextureRequestFailures.load(std::memory_order_relaxed),
                         TotalTextureResponseCharacters,
                         TextureRequestsThisCycle,
                         TextureBatchMs,
@@ -267,6 +274,7 @@ public:
         
 
         TextureRequestsQueuedCount.fetch_add(1, std::memory_order_relaxed);
+        TotalTextureRequestsQueued.fetch_add(1, std::memory_order_relaxed);
         TextureRequestQueue.Enqueue(Request);
     }
     void QueueSetHandles(
@@ -306,7 +314,13 @@ public:
     }
     bool DequeueTextureResponse(FString& OutResponse)
     {
-        return TextureResponseQueue.Dequeue(OutResponse);
+        if (!TextureResponseQueue.Dequeue(OutResponse))
+        {
+            return false;
+        }
+
+        TextureResponsesPendingCount.fetch_sub(1, std::memory_order_relaxed);
+        return true;
     }
 
 private:
@@ -368,8 +382,12 @@ private:
 
     TQueue<FString, EQueueMode::Mpsc> TextureRequestQueue;
     std::atomic<int32> TextureRequestsQueuedCount{ 0 };
+    std::atomic<int64> TotalTextureRequestsQueued{ 0 };
+    std::atomic<int64> TotalTextureResponsesReceived{ 0 };
+    std::atomic<int64> TotalTextureRequestFailures{ 0 };
 
     TQueue<FString, EQueueMode::Mpsc> TextureResponseQueue;
+    std::atomic<int32> TextureResponsesPendingCount{ 0 };
 
 #if PLATFORM_WINDOWS
 
@@ -386,10 +404,11 @@ private:
             return false;
         }
 
-        DWORD TotalBytes = static_cast<DWORD>(
-            strlen(Request)
-            );
-
+        const double RequestStartSeconds = FPlatformTime::Seconds();
+        const FString RequestDescription = UTF8_TO_TCHAR(Request);
+        const double RequestBytesStartSeconds = FPlatformTime::Seconds();
+        const DWORD TotalBytes = static_cast<DWORD>(strlen(Request));
+        double WriteMs = 0.0;
         DWORD TotalWritten = 0;
 
         while (TotalWritten < TotalBytes && !bStopRequested)
@@ -415,13 +434,17 @@ private:
             TotalWritten += BytesWritten;
         }
 
+        WriteMs = (FPlatformTime::Seconds() - RequestBytesStartSeconds) * 1000.0;
+
         if (bStopRequested)
         {
             return false;
         }
 
         TArray<char> Response;
-        Response.Reserve(64 * 1024);
+        // Snapshot responses are large; a larger initial reserve avoids repeated
+        // reallocations while receiving multi-megabyte JSON payloads.
+        Response.Reserve(4 * 1024 * 1024);
 
         // Snapshot responses can be large, but an incomplete response must not
         // block the sole IPC worker indefinitely.
@@ -559,32 +582,39 @@ private:
         }
 
 
-        uint32 Hash = 2166136261u;
-
-        int32 HashLength = Response.Num();
-
-        if (HashLength > 0 && Response[HashLength - 1] == '\r')
+        int32 ResponseBytes = Response.Num();
+        if (ResponseBytes > 0 && Response[ResponseBytes - 1] == '\r')
         {
-            --HashLength;
+            --ResponseBytes;
         }
 
-        for (int32 i = 0; i < HashLength; ++i)
-        {
-            Hash ^= static_cast<uint8>(Response[i]);
-            Hash *= 16777619u;
-        }
+        Response.Add('\0');
+        const double ConversionStartSeconds = FPlatformTime::Seconds();
+        OutResponse = UTF8_TO_TCHAR(Response.GetData());
+        const double ConversionMs =
+            (FPlatformTime::Seconds() - ConversionStartSeconds) * 1000.0;
+        const double TotalMs =
+            (FPlatformTime::Seconds() - RequestStartSeconds) * 1000.0;
+        const double TransferMs =
+            (FPlatformTime::Seconds() - ResponseStartSeconds) * 1000.0;
+        const double ResponseMiB =
+            static_cast<double>(ResponseBytes) / (1024.0 * 1024.0);
+        const double TransferMiBPerSecond =
+            TransferMs > 0.0 ? ResponseMiB / (TransferMs / 1000.0) : 0.0;
 
         UE_LOG(
             LogTemp,
-            Warning,
-            TEXT("[OBUE IPC HASH] Bytes=%d Hash=%08X"),
-            HashLength,
-            Hash
+            Display,
+            TEXT("[OpenBVE IPC PERF] Request: %s | Bytes: %d | Size: %.2f MiB | Write: %.2f ms | Receive: %.2f ms | Convert: %.2f ms | Total: %.2f ms | Receive rate: %.2f MiB/s"),
+            *RequestDescription,
+            ResponseBytes,
+            ResponseMiB,
+            WriteMs,
+            TransferMs,
+            ConversionMs,
+            TotalMs,
+            TransferMiBPerSecond
         );
-
-        Response.Add('\0');
-
-        OutResponse = UTF8_TO_TCHAR(Response.GetData());
 
         return true;
     }
