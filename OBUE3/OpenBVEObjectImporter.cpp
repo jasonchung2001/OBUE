@@ -1035,8 +1035,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         // snapshot's texture imports are still in flight.
     }
 
-    // Wait only for textures referenced by this snapshot. Textures belonging
-    // to distant/future objects continue loading in the background.
+    // Wait for every texture referenced by this snapshot before allowing
+    // the sequential snapshot processor to advance to the next revision.
     int32 MissingRequiredTextureCount = 0;
 
     for (const FString& TextureId : RequiredTextureIds)
