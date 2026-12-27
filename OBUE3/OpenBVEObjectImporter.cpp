@@ -2117,6 +2117,23 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                                     DaytimeTextureId).AddUnique(MID);
                             }
                         }
+                        if (bTrainSnapshot && NighttimeTextureId.IsEmpty())
+                        {
+                            TObjectPtr<UTexture2D>* DayTexture =
+                                CreatedTextures.Find(DaytimeTextureId);
+
+                            if (DayTexture && IsValid(DayTexture->Get()))
+                            {
+                                MID->SetTextureParameterValue(
+                                    NightTextureParameterName,
+                                    DayTexture->Get());
+                            }
+                            else
+                            {
+                                PendingNightTextureFallbackMaterials.FindOrAdd(
+                                    DaytimeTextureId).AddUnique(MID);
+                            }
+                        }
                     }
                     if (!NighttimeTextureId.IsEmpty())
                     {
@@ -2247,6 +2264,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                                     }
                                 }
                             }
+
+
 
                             if (!NighttimeTextureId.IsEmpty())
                             {
