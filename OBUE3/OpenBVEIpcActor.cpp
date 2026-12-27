@@ -389,7 +389,7 @@ private:
     TQueue<TSharedPtr<FString, ESPMode::ThreadSafe>, EQueueMode::Mpsc> StaticObjectSnapshotQueue;
     TQueue<TSharedPtr<FString, ESPMode::ThreadSafe>, EQueueMode::Mpsc> TrainObjectSnapshotQueue;
 
-    TQueue<FString, EQueueMode::Mpsc> TextureRequestQueue;
+    TQueue<TPair<FString, FString>, EQueueMode::Mpsc> TextureRequestQueue;
     TQueue<FString, EQueueMode::Mpsc> DispatchedTextureRequestQueue;
     std::atomic<int32> TextureRequestsQueuedCount{ 0 };
     std::atomic<int64> TotalTextureRequestsQueued{ 0 };
