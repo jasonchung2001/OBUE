@@ -1382,9 +1382,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     {
         ActiveSnapshotBuildCache = MakeShared<FOpenBVESnapshotBuildCache>();
     }
-    auto& SnapshotSectionCache = ActiveSnapshotBuildCache->Sections;
-    auto& SnapshotMaterialCache = ActiveSnapshotBuildCache->Materials;
-
     int32 InteriorFieldPresentCount = 0;
     int32 InteriorBoolReadCount = 0;
     int32 InteriorTrueCount = 0;
@@ -1431,6 +1428,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             }
         }
     }
+
+    // Bind cache references only after any revision change has replaced the
+    // shared cache object. Binding them earlier would leave dangling references.
+    auto& SnapshotSectionCache = ActiveSnapshotBuildCache->Sections;
+    auto& SnapshotMaterialCache = ActiveSnapshotBuildCache->Materials;
 
     TSet<int32>& SnapshotInstanceIds = ActiveSnapshotBuildInstanceIds;
 
