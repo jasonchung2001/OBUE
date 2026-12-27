@@ -227,6 +227,10 @@ public:
                         TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
                             MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
                         TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
+                        if (SnapshotImportInProgress)
+                        {
+                            SnapshotImportInProgress->store(true, std::memory_order_release);
+                        }
                         UE_LOG(LogTemp, Display,
                             TEXT("[OpenBVE IPC] Train-object snapshot received (%d characters)."),
                             TrainSnapshotCharacters);
