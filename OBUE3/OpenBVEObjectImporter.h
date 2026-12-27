@@ -11,6 +11,7 @@ class UProceduralMeshComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class FJsonObject;
+struct FOpenBVESnapshotBuildCache;
 
 /**
  * Builds static OpenBVE track objects from the snapshot supplied by AOpenBVEIpcActor.
@@ -117,6 +118,7 @@ private:
     bool bActiveSnapshotBuildIsTrain = false;
     int32 ActiveSnapshotInstanceCursor = 0;
     TSet<int32> ActiveSnapshotBuildInstanceIds;
+    TSharedPtr<FOpenBVESnapshotBuildCache> ActiveSnapshotBuildCache;
 
     int32 CachedSceneryRevision = INDEX_NONE;
     int32 CachedTrainRevision = INDEX_NONE;
