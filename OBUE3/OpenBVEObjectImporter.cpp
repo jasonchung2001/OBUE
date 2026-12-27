@@ -2660,6 +2660,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     {
         if (TextureId.IsEmpty() ||
             FailedTextureIds.Contains(TextureId) ||
+            PendingTextureDecodeIds.Contains(TextureId) ||
+            DecodedTextures.Contains(TextureId) ||
             !IsValid(IpcActor))
         {
             return;
@@ -2668,7 +2670,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         const double NowSeconds = FPlatformTime::Seconds();
         if (const double* LastSent = TextureRequestLastSentSeconds.Find(TextureId))
         {
-            if (NowSeconds - *LastSent < TextureRequestTimeoutSeconds)
+            const double ElapsedSeconds = NowSeconds - *LastSent;
+            if (ElapsedSeconds < TextureRequestTimeoutSeconds)
             {
                 return;
             }
@@ -2678,7 +2681,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 LogTemp,
                 Warning,
                 TEXT("[OpenBVE Textures] Request timed out after %.1f seconds; retrying: %s"),
-                NowSeconds - *LastSent,
+                ElapsedSeconds,
                 *TextureId);
         }
 
