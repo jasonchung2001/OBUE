@@ -502,7 +502,7 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
             // Give scenery snapshots priority.
             if (IpcActor->StaticObjectSnapshotReceived &&
                 IpcActor->StaticObjectSnapshotRevision != LastProcessedSnapshotRevision &&
-                !IpcActor->StaticObjectSnapshotJson.IsEmpty())
+                IpcActor->StaticObjectSnapshotJson.IsValid() && !IpcActor->StaticObjectSnapshotJson->IsEmpty())
             {
                 bSnapshotProcessingActive = true;
                 bActiveSnapshotIsTrain = false;
@@ -518,7 +518,7 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
             // Otherwise, process a pending train snapshot.
             else if (IpcActor->TrainObjectSnapshotReceived &&
                 IpcActor->TrainObjectSnapshotRevision != LastProcessedTrainSnapshotRevision &&
-                !IpcActor->TrainObjectSnapshotJson.IsEmpty())
+                IpcActor->TrainObjectSnapshotJson.IsValid() && !IpcActor->TrainObjectSnapshotJson->IsEmpty())
             {
                 bSnapshotProcessingActive = true;
                 bActiveSnapshotIsTrain = true;
@@ -540,7 +540,7 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                     TEXT("[OpenBVE PERF] SNAPSHOT ACTIVATE | %s | Revision: %d | JSON: %d characters | Move: %.3f ms"),
                     bActiveSnapshotIsTrain ? TEXT("TRAIN") : TEXT("SCENERY"),
                     ActiveSnapshotRevision,
-                    ActiveSnapshotJson.Len(),
+                    (ActiveSnapshotJson.IsValid() ? ActiveSnapshotJson->Len() : 0),
                     (FPlatformTime::Seconds() - SnapshotActivationStartSeconds) * 1000.0);
             }
         }
@@ -570,7 +570,7 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                 bSnapshotProcessingActive = false;
                 bActiveSnapshotIsTrain = false;
                 ActiveSnapshotRevision = INDEX_NONE;
-                ActiveSnapshotJson.Empty();
+                ActiveSnapshotJson.Reset();
             }
         }
     }
@@ -658,7 +658,7 @@ void AOpenBVEObjectImporter::ImportSnapshot()
 
 void AOpenBVEObjectImporter::ImportTrainSnapshot()
 {
-    if (!IsValid(IpcActor) || IpcActor->TrainObjectSnapshotJson.IsEmpty())
+    if (!IsValid(IpcActor) || !IpcActor->TrainObjectSnapshotJson.IsValid() || IpcActor->TrainObjectSnapshotJson->IsEmpty())
     {
         UE_LOG(LogTemp, Warning,
             TEXT("[OpenBVE Train Objects] No train snapshot JSON is available."));
@@ -673,7 +673,7 @@ void AOpenBVEObjectImporter::ImportTrainSnapshot()
 
 
 void AOpenBVEObjectImporter::ImportSnapshotFromJson(
-    FString& SnapshotJson,
+    TSharedPtr<FString, ESPMode::ThreadSafe>& SnapshotJson,
     bool bTrainSnapshot,
     int32 SnapshotRevision)
 {
@@ -693,11 +693,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         bTrainSnapshot ? CachedTrainRevision : CachedSceneryRevision;
 
     const int32 CurrentRevision = SnapshotRevision;
-    if (bTrainSnapshot && !SnapshotJson.IsEmpty())
+    if (bTrainSnapshot && SnapshotJson.IsValid())
     {
         UE_LOG(LogTemp, Warning,
             TEXT("[OBUE CACHE CHECK] JSON length=%d | Current revision=%d | Cached revision=%d | Cache valid=%d"),
-            SnapshotJson.Len(),
+            SnapshotJson->Len(),
             SnapshotRevision,
             CachedRevision,
             CachedRoot.IsValid() ? 1 : 0);
@@ -713,10 +713,10 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             return;
         }
 
-        if (SnapshotJson.IsEmpty())
+        if (!SnapshotJson.IsValid() || SnapshotJson->IsEmpty())
         {
             UE_LOG(LogTemp, Warning,
-                TEXT("[OpenBVE Objects] Snapshot JSON is empty for revision %d."),
+                TEXT("[OpenBVE Objects] Snapshot JSON buffer is unavailable for revision %d."),
                 CurrentRevision);
             return;
         }
@@ -726,13 +726,14 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         PendingJsonParseRevision = CurrentRevision;
 
         const TWeakObjectPtr<AOpenBVEObjectImporter> WeakThis(this);
-        const int32 JsonLength = SnapshotJson.Len();
+        const int32 JsonLength = SnapshotJson->Len();
         CachedSnapshotJsonLength = JsonLength;
 
-        // Move the large FString buffer into the worker task instead of copying it.
+        // Transfer shared ownership of the large JSON buffer into the worker task.
+        TSharedPtr<FString, ESPMode::ThreadSafe> JsonToParse = MoveTemp(SnapshotJson);
         Async(EAsyncExecution::ThreadPool,
             [WeakThis,
-             JsonToParse = MoveTemp(SnapshotJson),
+             JsonToParse = MoveTemp(JsonToParse),
              bTrainSnapshot,
              CurrentRevision,
              JsonLength]()
@@ -741,7 +742,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 TSharedPtr<FJsonObject> ParsedRoot;
 
                 const TSharedRef<TJsonReader<>> Reader =
-                    TJsonReaderFactory<>::Create(JsonToParse);
+                    TJsonReaderFactory<>::Create(*JsonToParse);
 
                 const bool bParseSucceeded =
                     FJsonSerializer::Deserialize(Reader, ParsedRoot) &&
