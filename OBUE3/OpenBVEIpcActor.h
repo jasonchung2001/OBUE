@@ -211,6 +211,9 @@ public:
     bool DequeueTextureResponse(FString& OutResponse);
     bool DequeueTextureRequestDispatched(FString& OutTextureId);
 
+    // Hold car-state publication until the importer has completed all pending snapshots.
+    void SetSnapshotImportInProgress(bool bInProgress);
+
 protected:
 
     virtual void BeginPlay() override;
@@ -222,6 +225,8 @@ protected:
     ) override;
 
 private:
+
+    bool bSnapshotImportInProgress = false;
 
     FOpenBVEIpcWorker* Worker = nullptr;
 
