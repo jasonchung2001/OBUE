@@ -64,6 +64,25 @@ namespace OpenBve
 			}
 		}
 
+		private static void LogSnapshotDiagnostics(string message)
+		{
+			try
+			{
+				string path = Path.Combine(
+					Path.GetTempPath(),
+					"OpenBVE_SnapshotDiagnostics.log");
+
+				File.AppendAllText(
+					path,
+					DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") +
+					" " + message + Environment.NewLine);
+			}
+			catch
+			{
+				// Diagnostic logging must not interrupt the simulation.
+			}
+		}
+
 		private static readonly object StateLock = new object();
 
 		private static bool hasLoggedPanelDiagnostics;
@@ -2001,7 +2020,7 @@ IsInterior =
 				});
            }
 
-           Console.WriteLine("[IPC SNAPSHOT BUILD] " + result.Type + " | Meshes=" + result.MeshDefinitions.Count + " | Instances=" + result.Instances.Count + " | Matrices=" + matrixCount + " | NonFiniteMatrices=" + invalidMatrixCount + " | Materials=" + materialCount + " | TexturedMaterials=" + texturedMaterialCount + " | DisableTextureAlpha=" + alphaDisabledMaterialCount);
+           LogSnapshotDiagnostics("[IPC SNAPSHOT BUILD] " + result.Type + " | Meshes=" + result.MeshDefinitions.Count + " | Instances=" + result.Instances.Count + " | Matrices=" + matrixCount + " | NonFiniteMatrices=" + invalidMatrixCount + " | Materials=" + materialCount + " | TexturedMaterials=" + texturedMaterialCount + " | DisableTextureAlpha=" + alphaDisabledMaterialCount);
            return result;
        }
 
