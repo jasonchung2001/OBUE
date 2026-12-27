@@ -713,11 +713,32 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
         return;
     }
 
+    // State responses are periodic snapshots of the same live state. If the
+    // game thread falls behind, parsing every queued response wastes time on
+    // obsolete car positions and can delay handing large object snapshots to
+    // the importer. Drain the backlog but parse only the newest state.
     FString Response;
+    FString LatestStateResponse;
+    int32 SupersededStateResponses = 0;
 
     while (Worker->DequeueResponse(Response))
     {
-        ParseStateResponse(Response);
+        LatestStateResponse = MoveTemp(Response);
+        ++SupersededStateResponses;
+    }
+
+    if (!LatestStateResponse.IsEmpty())
+    {
+        ParseStateResponse(LatestStateResponse);
+
+        if (SupersededStateResponses > 1)
+        {
+            UE_LOG(
+                LogTemp,
+                Verbose,
+                TEXT("[OpenBVE IPC] Coalesced %d queued state responses; parsed latest only."),
+                SupersededStateResponses);
+        }
     }
 
     const double SnapshotHandoffStartSeconds = FPlatformTime::Seconds();
