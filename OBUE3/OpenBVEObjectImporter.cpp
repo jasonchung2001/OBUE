@@ -1808,7 +1808,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                         OpenBVEPosition = FVector(
                             ModelMatrixValues[12],
                             ModelMatrixValues[13],
-                            -ModelMatrixValues[14]);
+                            ModelMatrixValues[14]);
                         bHasPosition = true;
                     }
                     else if (ReadNumberArray(
@@ -1829,7 +1829,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                         OpenBVEPosition = FVector(
                             ModelMatrixValues[12],
                             ModelMatrixValues[13],
-                            -ModelMatrixValues[14]);
+                            ModelMatrixValues[14]);
                         bHasPosition = true;
                     }
 
@@ -1873,9 +1873,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
                     FRotator ObjectRotator =
                         FTransform(ConvertedMatrix).Rotator();
-
-                    // Correct the reversed pitch direction.
-                    ObjectRotator.Pitch *= -1.0;
 
                     const FQuat ObjectRotation =
                         ObjectRotator.Quaternion();
@@ -2750,7 +2747,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             OpenBVEPosition = FVector(
                 ModelMatrixValues[12],
                 ModelMatrixValues[13],
-                -ModelMatrixValues[14]);
+                ModelMatrixValues[14]);
             bHasPosition = true;
         }
         else if (ReadNumberArray(
@@ -2771,7 +2768,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             OpenBVEPosition = FVector(
                 ModelMatrixValues[12],
                 ModelMatrixValues[13],
-                -ModelMatrixValues[14]);
+                ModelMatrixValues[14]);
             bHasPosition = true;
         }
 
@@ -2823,9 +2820,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
             FRotator ObjectRotator =
                 FTransform(ConvertedMatrix).Rotator();
-
-            // Correct the reversed pitch direction.
-            ObjectRotator.Pitch *= -1.0;
 
             const FQuat ObjectRotation = ObjectRotator.Quaternion();
 
