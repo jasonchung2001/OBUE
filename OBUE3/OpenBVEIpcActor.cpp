@@ -33,6 +33,9 @@ public:
 
         HANDLE Handle = INVALID_HANDLE_VALUE;
         double LastSnapshotRequestTime = FPlatformTime::Seconds();
+        double LastTextureTelemetryTime = FPlatformTime::Seconds();
+        int64 TotalTextureRequestsSent = 0;
+        int64 TotalTextureResponseBytes = 0;
 
 
         while (!bStopRequested)
@@ -167,16 +170,19 @@ public:
                 break;
             }
 
-            // Transfer a small bounded batch of textures before polling simulation
-            // state. This amortizes loop overhead without allowing a large preload
-            // queue to starve camera/train-state updates.
-            constexpr int32 MaxTextureRequestsPerCycle = 2;
+            // Prioritize texture transfer in bounded batches. State polling still
+            // runs after each batch, but expensive train snapshots are deferred
+            // until the texture queue has drained.
+            constexpr int32 MaxTextureRequestsPerCycle = 8;
             int32 TextureRequestsThisCycle = 0;
+            int64 TextureResponseBytesThisCycle = 0;
+            const double TextureBatchStartSeconds = FPlatformTime::Seconds();
             FString TextureRequest;
 
             while (TextureRequestsThisCycle < MaxTextureRequestsPerCycle &&
                 TextureRequestQueue.Dequeue(TextureRequest))
             {
+                TextureRequestsQueuedCount.fetch_sub(1, std::memory_order_relaxed);
                 FTCHARToUTF8 Converted(*TextureRequest);
 
                 FString TextureResponse;
@@ -186,13 +192,11 @@ public:
                 {
                     TextureResponseQueue.Enqueue(TextureResponse);
                     ++TextureRequestsThisCycle;
-
-                    UE_LOG(
-                        LogTemp,
-                        Verbose,
-                        TEXT("[OpenBVE IPC] Texture response received (%d characters)."),
-                        TextureResponse.Len()
-                    );
+                    ++TotalTextureRequestsSent;
+                    TextureResponseBytesThisCycle +=
+                        static_cast<int64>(TextureResponse.Len()) * sizeof(TCHAR);
+                    TotalTextureResponseBytes +=
+                        static_cast<int64>(TextureResponse.Len()) * sizeof(TCHAR);
                 }
                 else
                 {
@@ -208,14 +212,16 @@ public:
                 }
             }
 
+            const double TextureBatchMs =
+                (FPlatformTime::Seconds() - TextureBatchStartSeconds) * 1000.0;
+
             if (bStopRequested)
             {
                 break;
             }
 
-            // Poll simulation state even while the texture preload queue
-            // still contains requests.
-
+            // Keep simulation-state updates alive between texture batches.
+            const double StateRequestStartSeconds = FPlatformTime::Seconds();
             FString StateResponse;
 
             if (!SendRequest(
@@ -232,13 +238,20 @@ public:
             }
 
             ResponseQueue.Enqueue(StateResponse);
-            // Request the player's train-object snapshot at most once per second.
-            // The request is synchronous and can be expensive, so measure the
-            // interval from completion to avoid immediately issuing another
-            // snapshot after a slow response. Static scenery is loaded only once.
+            const double StateRequestMs =
+                (FPlatformTime::Seconds() - StateRequestStartSeconds) * 1000.0;
+
+            // Train snapshots can be very large and block the sequential pipe
+            // server. Only request one when this cycle was idle and no queued
+            // texture work remains.
+            const bool bTextureQueueHasPendingRequests =
+                TextureRequestsQueuedCount.load(std::memory_order_relaxed) > 0;
+            const bool bTrainSnapshotDeferred =
+                TextureRequestsThisCycle > 0 || bTextureQueueHasPendingRequests;
             const double CurrentTime = FPlatformTime::Seconds();
 
-            if (CurrentTime - LastSnapshotRequestTime >= 1.0)
+            if (!bTrainSnapshotDeferred &&
+                CurrentTime - LastSnapshotRequestTime >= 1.0)
             {
                 FString TrainSnapshotResponse;
 
@@ -267,13 +280,38 @@ public:
                 LastSnapshotRequestTime = FPlatformTime::Seconds();
             }
 
-            // Keep the original 20 Hz idle state-poll cadence. During a full
-            // texture batch, shorten the pause so the next batch can start sooner.
+            // Emit a compact progress report every two seconds so a stalled
+            // transfer can be distinguished from slow decode or texture upload.
+            const double TelemetryTime = FPlatformTime::Seconds();
+            if (TelemetryTime - LastTextureTelemetryTime >= 2.0)
+            {
+                const int32 QueuedTextureRequests =
+                    TextureRequestsQueuedCount.load(std::memory_order_relaxed);
+
+                UE_LOG(
+                    LogTemp,
+                    Display,
+                    TEXT("[OpenBVE IPC PERF] Texture queue: %d | Sent total: %lld | Response bytes total: %lld | Last batch: %d requests / %.1f ms / %lld bytes | State request: %.1f ms | Train snapshot deferred: %d"),
+                    QueuedTextureRequests,
+                    TotalTextureRequestsSent,
+                    TotalTextureResponseBytes,
+                    TextureRequestsThisCycle,
+                    TextureBatchMs,
+                    TextureResponseBytesThisCycle,
+                    StateRequestMs,
+                    bTrainSnapshotDeferred ? 1 : 0
+                );
+
+                LastTextureTelemetryTime = TelemetryTime;
+            }
+
+            // Keep a short pause after full batches so texture requests are
+            // serviced promptly; retain the normal idle polling cadence otherwise.
             if (!bStopRequested)
             {
                 const float SleepSeconds =
                     TextureRequestsThisCycle == MaxTextureRequestsPerCycle
-                    ? 0.01f
+                    ? 0.005f
                     : 0.05f;
 
                 FPlatformProcess::Sleep(SleepSeconds);
@@ -312,6 +350,7 @@ public:
         
 
         TextureRequestQueue.Enqueue(Request);
+        TextureRequestsQueuedCount.fetch_add(1, std::memory_order_relaxed);
     }
     void QueueSetHandles(
         int32 Power,
@@ -365,6 +404,7 @@ private:
     TQueue<FString, EQueueMode::Mpsc> TrainObjectSnapshotQueue;
 
     TQueue<FString, EQueueMode::Mpsc> TextureRequestQueue;
+    std::atomic<int32> TextureRequestsQueuedCount{ 0 };
 
     TQueue<FString, EQueueMode::Mpsc> TextureResponseQueue;
 
