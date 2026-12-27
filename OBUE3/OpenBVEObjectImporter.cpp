@@ -244,6 +244,7 @@ namespace
 AOpenBVEObjectImporter::AOpenBVEObjectImporter()
 {
     PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bStartWithTickEnabled = true;
     CompletedTextureDecodeQueue = MakeShared<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe>();
     CompletedTextureResultsPending =
         MakeShared<FThreadSafeCounter, ESPMode::ThreadSafe>();
@@ -255,10 +256,13 @@ AOpenBVEObjectImporter::AOpenBVEObjectImporter()
 void AOpenBVEObjectImporter::BeginPlay()
 {
     Super::BeginPlay();
+
+    
 }
 
 void AOpenBVEObjectImporter::Tick(float DeltaTime)
 {
+   
     const double ImporterTickStartSeconds = FPlatformTime::Seconds();
     Super::Tick(DeltaTime);
 
@@ -1203,16 +1207,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     TEXT("nighttimeTextureId"),
                     NighttimeTextureId);
 
-                UE_LOG(
-                    LogTemp,
-                    Warning,
-                    TEXT("[OpenBVE Train Material Textures] Mesh %d | Material %d | Day='%s' | Night='%s' | MissingNight=%s | DayTextureLoaded=%s"),
-                    MeshId,
-                    MaterialIndex,
-                    *DaytimeTextureId,
-                    *NighttimeTextureId,
-                    NighttimeTextureId.IsEmpty() ? TEXT("true") : TEXT("false"),
-                    CreatedTextures.Contains(DaytimeTextureId) ? TEXT("true") : TEXT("false"));
+                
             }
         }
     }
@@ -2194,8 +2189,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                         // A train face without a nighttime texture must use
                         // its daytime texture for both sides of the night blend.
                         if (bTrainSnapshot &&
-                            !DaytimeTextureId.IsEmpty() &&
-                            NighttimeTextureId.IsEmpty())
+                            !DaytimeTextureId.IsEmpty())
                         {
                             TObjectPtr<UTexture2D>* DayTexture =
                                 CreatedTextures.Find(DaytimeTextureId);
@@ -2218,7 +2212,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                             }
                         }
                     }
-                    if (!NighttimeTextureId.IsEmpty())
+                    if (!NighttimeTextureId.IsEmpty() &&
+                        !FailedTextureIds.Contains(NighttimeTextureId))
                     {
                         TObjectPtr<UTexture2D>* ExistingNightTexture =
                             CreatedTextures.Find(NighttimeTextureId);
@@ -2329,7 +2324,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
                                 // If there is no night texture, mirror the daytime
                                 // texture into the night slot, including deferred loads.
-                                if (NighttimeTextureId.IsEmpty())
+                                if (bTrainSnapshot)
                                 {
                                     TObjectPtr<UTexture2D>* DayTexture =
                                         CreatedTextures.Find(DaytimeTextureId);
@@ -2355,7 +2350,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
 
 
-                            if (!NighttimeTextureId.IsEmpty())
+                            if (!NighttimeTextureId.IsEmpty() &&
+                                !FailedTextureIds.Contains(NighttimeTextureId))
                             {
                                 if (TObjectPtr<UTexture2D>* ExistingNightTexture =
                                     CreatedTextures.Find(NighttimeTextureId))
