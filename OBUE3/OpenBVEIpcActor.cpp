@@ -109,16 +109,21 @@ public:
         // Request the static-object snapshot once after connecting.
         // The snapshot can be much larger than ordinary train-state responses.
         FString StaticSnapshotResponse;
+        const double StaticSnapshotRequestStartSeconds = FPlatformTime::Seconds();
         if (SendRequest(
             "{\"type\":\"getStaticObjectSnapshot\"}\n",
             StaticSnapshotResponse))
         {
+            const double StaticSnapshotRequestMs =
+                (FPlatformTime::Seconds() - StaticSnapshotRequestStartSeconds) * 1000.0;
+            const int32 StaticSnapshotCharacters = StaticSnapshotResponse.Len();
             StaticObjectSnapshotQueue.Enqueue(MoveTemp(StaticSnapshotResponse));
             UE_LOG(
                 LogTemp,
                 Display,
-                TEXT("[OpenBVE IPC] Static-object snapshot received (%d characters)."),
-                StaticSnapshotResponse.Len()
+                TEXT("[OpenBVE IPC PERF] Static snapshot transfer: %.1f ms | %d characters"),
+                StaticSnapshotRequestMs,
+                StaticSnapshotCharacters
             );
         }
         else
@@ -633,20 +638,42 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
         ParseStateResponse(Response);
     }
 
+    const double SnapshotHandoffStartSeconds = FPlatformTime::Seconds();
+    int32 SnapshotHandoffs = 0;
+    int32 SnapshotCharactersHandedOff = 0;
+
     FString SnapshotResponse;
     while (Worker->DequeueStaticObjectSnapshot(SnapshotResponse))
     {
+        SnapshotCharactersHandedOff += SnapshotResponse.Len();
         StaticObjectSnapshotJson = MoveTemp(SnapshotResponse);
         StaticObjectSnapshotReceived = true;
         ++StaticObjectSnapshotRevision;
+        ++SnapshotHandoffs;
     }
-    FString TrainSnapshotResponse;
 
+    FString TrainSnapshotResponse;
     while (Worker->DequeueTrainObjectSnapshot(TrainSnapshotResponse))
     {
+        SnapshotCharactersHandedOff += TrainSnapshotResponse.Len();
         TrainObjectSnapshotJson = MoveTemp(TrainSnapshotResponse);
         TrainObjectSnapshotReceived = true;
         ++TrainObjectSnapshotRevision;
+        ++SnapshotHandoffs;
+    }
+
+    const double SnapshotHandoffMs =
+        (FPlatformTime::Seconds() - SnapshotHandoffStartSeconds) * 1000.0;
+    if (SnapshotHandoffs > 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE IPC PERF] Game-thread snapshot handoff: %.3f ms | Snapshots: %d | Characters: %d"),
+            SnapshotHandoffMs,
+            SnapshotHandoffs,
+            SnapshotCharactersHandedOff
+        );
     }
 }
 
