@@ -1674,6 +1674,13 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 Face->TryGetNumberField(TEXT("materialIndex"), MaterialIndexNumber);
                 const int32 MaterialIndex = static_cast<int32>(MaterialIndexNumber);
 
+                // OpenBVE Face2 sets Face2Mask (bit 3, value 8).
+                // Keep the polygon type bits separate from the sidedness bit.
+                double FaceFlagsNumber = 0.0;
+                Face->TryGetNumberField(TEXT("flags"), FaceFlagsNumber);
+                const bool bIsTwoSidedFace =
+                    (static_cast<int32>(FaceFlagsNumber) & 8) != 0;
+
                 const TArray<TSharedPtr<FJsonValue>>* FaceVertices =
                     GetArrayField(Face, TEXT("vertices"));
                 if (!FaceVertices || FaceVertices->Num() < 3)
@@ -1775,6 +1782,42 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                             Section.Triangles.Add(FirstIndex);
                             Section.Triangles.Add(FirstIndex + 1);
                             Section.Triangles.Add(FirstIndex + 2);
+
+                            // Face2 is double-sided in OpenBVE. Procedural mesh
+                            // sections use one-sided back-face culling by default,
+                            // so emit a reversed copy only for Face2 polygons.
+                            if (bIsTwoSidedFace)
+                            {
+                                const int32 BackFaceFirstIndex = Section.Vertices.Num();
+                                const FCorner BackFaceCorners[3] =
+                                {
+                                    TriangleCorners[0],
+                                    TriangleCorners[2],
+                                    TriangleCorners[1]
+                                };
+
+                                for (const FCorner& Corner : BackFaceCorners)
+                                {
+                                    AddFaceCorner(
+                                        Corner.Index,
+                                        SourceVertices,
+                                        -Corner.Normal,
+                                        OpenBVEUnitsToCentimeters,
+                                        bInvertOpenBVEHorizontalAxis,
+                                        Section.Vertices,
+                                        Section.Normals,
+                                        Section.UVs,
+                                        Section.Tangents,
+                                        Section.Colors);
+                                }
+
+                                if (Section.Vertices.Num() == BackFaceFirstIndex + 3)
+                                {
+                                    Section.Triangles.Add(BackFaceFirstIndex);
+                                    Section.Triangles.Add(BackFaceFirstIndex + 1);
+                                    Section.Triangles.Add(BackFaceFirstIndex + 2);
+                                }
+                            }
                         }
                     };
 
