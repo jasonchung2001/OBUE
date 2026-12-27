@@ -264,3 +264,1077 @@
 2026-12-28 02:54:35.208 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=204 | RegistryMeshes=699
 2026-12-28 02:54:35.209 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1492 | Matrices=1492 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
 2026-12-28 02:54:35.210 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=699 | NextMeshId=699
+2026-12-28 03:02:47.001 [IPC REGISTRY] SCENERY request before build | Meshes=0 | NextMeshId=0
+2026-12-28 03:02:47.020 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=0 | NextMeshId=0
+2026-12-28 03:02:47.021 [IPC REGISTRY] staticObjectSnapshot instance=636 | MeshLookup=MISS | MeshId=0 | RegistryMeshes=0
+2026-12-28 03:02:47.041 [IPC REGISTRY] staticObjectSnapshot instance=637 | MeshLookup=MISS | MeshId=1 | RegistryMeshes=1
+2026-12-28 03:02:47.043 [IPC REGISTRY] staticObjectSnapshot instance=638 | MeshLookup=MISS | MeshId=2 | RegistryMeshes=2
+2026-12-28 03:02:47.043 [IPC REGISTRY] staticObjectSnapshot instance=639 | MeshLookup=HIT | MeshId=0 | RegistryMeshes=3
+2026-12-28 03:02:47.043 [IPC REGISTRY] staticObjectSnapshot instance=640 | MeshLookup=HIT | MeshId=1 | RegistryMeshes=3
+2026-12-28 03:02:49.488 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=200 | Instances=836 | Matrices=836 | NonFiniteMatrices=0 | Materials=973 | TexturedMaterials=863 | DisableTextureAlpha=0
+2026-12-28 03:02:49.488 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=200 | NextMeshId=200
+2026-12-28 03:02:49.490 [IPC REGISTRY] SCENERY request after build | Meshes=200 | NextMeshId=200 | Definitions=200 | Instances=836
+2026-12-28 03:03:06.722 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=200 | NextMeshId=200
+2026-12-28 03:03:06.723 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=MISS | MeshId=200 | RegistryMeshes=200
+2026-12-28 03:03:06.821 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=MISS | MeshId=201 | RegistryMeshes=201
+2026-12-28 03:03:06.933 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=MISS | MeshId=202 | RegistryMeshes=202
+2026-12-28 03:03:06.934 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=MISS | MeshId=203 | RegistryMeshes=203
+2026-12-28 03:03:06.934 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=MISS | MeshId=204 | RegistryMeshes=204
+2026-12-28 03:03:12.524 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=499 | Instances=1492 | Matrices=1492 | NonFiniteMatrices=0 | Materials=2050 | TexturedMaterials=1660 | DisableTextureAlpha=0
+2026-12-28 03:03:12.524 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=699 | NextMeshId=699
+2026-12-28 03:03:51.114 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=699 | NextMeshId=699
+2026-12-28 03:03:51.116 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=699
+2026-12-28 03:03:51.116 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=699
+2026-12-28 03:03:51.117 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=699
+2026-12-28 03:03:51.117 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=699
+2026-12-28 03:03:51.117 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=699
+2026-12-28 03:03:51.121 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=7 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=7 | TexturedMaterials=6 | DisableTextureAlpha=0
+2026-12-28 03:03:51.121 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:52.320 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:52.320 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:03:52.320 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:03:52.321 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:03:52.322 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:03:52.322 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:03:52.325 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:03:52.325 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:53.537 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:53.541 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:03:53.541 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:03:53.541 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:03:53.541 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:03:53.542 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:03:53.545 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:03:53.545 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:54.704 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:54.704 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:03:54.704 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:03:54.704 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:03:54.704 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:03:54.705 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:03:54.706 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:03:54.706 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:55.880 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:55.882 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:03:55.882 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:03:55.882 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:03:55.882 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:03:55.882 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:03:55.884 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:03:55.884 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:57.074 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:57.074 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:03:57.074 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:03:57.074 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:03:57.074 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:03:57.075 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:03:57.076 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:03:57.076 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:58.212 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:58.212 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:03:58.212 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:03:58.212 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:03:58.212 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:03:58.212 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:03:58.213 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:03:58.214 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:59.338 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:03:59.338 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:03:59.338 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:03:59.338 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:03:59.338 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:03:59.339 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:03:59.340 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:03:59.340 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:00.477 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:00.477 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:00.477 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:00.477 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:00.477 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:00.477 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:00.478 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:00.478 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:01.612 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:01.612 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:01.612 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:01.612 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:01.612 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:01.613 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:01.614 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:01.614 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:02.736 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:02.736 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:02.736 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:02.736 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:02.737 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:02.737 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:02.737 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:02.737 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:03.896 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:03.896 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:03.896 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:03.896 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:03.897 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:03.897 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:03.898 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:03.898 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:05.031 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:05.031 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:05.031 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:05.032 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:05.033 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:05.033 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:05.034 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:05.034 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:06.159 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:06.159 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:06.160 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:06.160 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:06.160 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:06.160 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:06.162 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:06.162 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:07.278 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:07.278 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:07.279 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:07.279 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:07.279 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:07.279 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:07.281 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:07.282 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:08.433 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:08.433 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:08.433 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:08.433 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:08.433 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:08.434 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:08.434 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:08.435 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:09.549 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:09.549 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:09.550 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:09.550 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:09.550 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:09.550 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:09.551 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:09.551 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:10.675 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:10.676 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:10.676 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:10.676 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:10.676 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:10.676 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:10.677 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:10.677 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:11.809 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:11.809 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:11.809 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:11.809 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:11.809 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:11.809 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:11.811 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:11.811 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:12.933 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=706 | NextMeshId=706
+2026-12-28 03:04:12.933 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=706
+2026-12-28 03:04:12.934 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=706
+2026-12-28 03:04:12.934 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=706
+2026-12-28 03:04:12.934 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=706
+2026-12-28 03:04:12.935 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=706
+2026-12-28 03:04:12.956 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=1 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=1 | TexturedMaterials=1 | DisableTextureAlpha=0
+2026-12-28 03:04:12.956 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=707 | NextMeshId=707
+2026-12-28 03:04:14.598 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=707 | NextMeshId=707
+2026-12-28 03:04:14.598 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=707
+2026-12-28 03:04:14.598 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=707
+2026-12-28 03:04:14.598 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=707
+2026-12-28 03:04:14.598 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=707
+2026-12-28 03:04:14.599 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=707
+2026-12-28 03:04:14.605 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=1 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=1 | TexturedMaterials=1 | DisableTextureAlpha=0
+2026-12-28 03:04:14.605 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:15.930 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:15.930 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:15.930 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:15.930 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:15.931 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:15.931 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:15.932 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:15.933 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:17.075 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:17.075 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:17.075 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:17.075 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:17.076 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:17.076 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:17.077 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:17.077 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:18.207 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:18.207 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:18.207 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:18.209 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:18.209 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:18.209 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:18.210 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:18.210 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:19.370 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:19.370 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:19.370 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:19.370 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:19.371 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:19.372 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:19.372 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:19.373 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:20.473 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:20.473 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:20.473 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:20.473 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:20.473 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:20.473 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:20.474 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:20.475 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:21.609 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:21.609 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:21.609 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:21.609 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:21.609 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:21.609 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:21.611 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:21.611 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:22.722 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:22.722 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:22.722 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:22.722 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:22.722 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:22.723 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:22.724 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:22.724 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:23.846 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:23.846 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:23.846 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:23.846 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:23.846 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:23.846 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:23.847 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:23.848 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:24.985 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:24.985 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:24.985 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:24.985 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:24.985 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:24.985 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:24.986 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:24.987 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:26.115 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:26.115 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:26.115 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:26.115 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:26.115 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:26.116 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:26.116 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:26.117 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:27.257 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:27.257 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:27.257 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:27.258 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:27.258 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:27.258 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:27.259 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:27.259 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:28.380 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:28.380 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:28.380 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:28.380 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:28.380 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:28.381 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:28.381 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:28.381 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:29.536 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:29.537 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:29.537 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:29.537 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:29.537 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:29.537 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:29.538 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:29.538 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:30.652 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:30.652 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:30.652 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:30.652 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:30.652 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:30.652 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:30.653 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:30.653 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:31.804 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:31.805 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:31.805 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:31.805 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:31.805 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:31.805 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:31.806 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:31.806 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:32.954 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:32.955 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:32.955 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:32.955 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:32.955 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:32.956 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:32.957 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:32.959 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:34.094 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:34.094 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:34.096 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:34.096 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:34.096 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:34.096 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:34.097 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:34.099 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:35.246 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:35.246 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:35.246 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:35.247 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:35.247 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:35.247 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:35.248 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:35.249 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:36.405 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:36.405 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:36.405 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:36.406 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:36.407 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:36.407 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:36.410 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:36.411 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:37.573 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:37.573 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:37.573 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:37.574 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:37.574 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:37.574 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:37.575 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:37.576 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:38.749 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:38.749 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:38.749 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:38.749 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:38.749 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:38.749 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:38.750 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:38.750 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:39.894 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:39.894 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:39.894 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:39.894 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:39.894 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:39.894 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:39.896 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:39.896 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:41.048 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:41.048 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:41.048 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:41.048 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:41.048 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:41.049 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:41.049 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:41.050 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:42.207 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:42.207 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:42.209 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:42.209 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:42.209 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:42.209 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:42.210 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:42.211 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:43.326 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:43.326 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:43.326 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:43.326 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:43.326 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:43.326 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:43.328 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:43.328 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:44.468 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:44.468 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:44.468 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:44.468 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:44.468 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:44.468 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:44.469 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:44.469 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:45.614 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:45.614 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:45.614 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:45.614 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:45.614 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:45.615 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:45.615 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:45.616 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:46.739 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:46.739 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:46.739 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:46.739 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:46.739 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:46.740 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:46.740 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:46.741 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:47.885 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:47.886 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:47.886 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:47.886 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:47.886 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:47.886 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:47.887 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:47.887 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:49.013 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:49.013 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:49.013 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:49.013 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:49.013 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:49.013 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:49.014 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:49.014 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:50.155 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:50.155 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:50.155 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:50.155 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:50.155 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:50.155 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:50.156 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:50.159 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:51.286 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:51.286 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:51.286 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:51.286 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:51.286 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:51.286 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:51.289 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:51.289 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:52.425 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:52.425 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:52.425 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:52.425 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:52.425 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:52.425 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:52.426 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:52.426 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:53.571 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:53.572 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:53.572 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:53.572 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:53.573 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:53.573 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:53.574 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:53.575 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:54.697 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:54.697 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:54.697 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:54.697 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:54.697 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:54.698 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:54.699 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:54.699 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:55.831 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:55.832 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:55.832 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:55.832 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:55.832 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:55.833 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:55.834 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:55.834 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:56.960 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:56.960 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:56.960 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:56.960 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:56.960 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:56.960 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:56.961 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:56.962 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:58.132 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:58.133 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:58.133 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:58.133 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:58.133 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:58.133 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:58.134 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:58.135 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:59.271 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:04:59.271 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:04:59.271 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:04:59.272 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:04:59.272 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:04:59.273 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:04:59.274 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:04:59.274 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:00.399 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:00.399 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:00.399 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:00.400 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:00.400 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:00.400 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:00.401 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:00.401 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:01.554 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:01.554 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:01.554 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:01.554 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:01.555 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:01.555 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:01.556 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:01.556 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:02.679 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:02.679 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:02.679 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:02.679 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:02.679 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:02.679 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:02.680 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:02.680 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:03.818 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:03.818 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:03.818 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:03.818 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:03.819 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:03.819 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:03.820 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:03.820 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:04.951 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:04.951 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:04.951 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:04.951 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:04.951 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:04.951 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:04.952 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:04.954 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:06.079 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:06.080 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:06.080 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:06.080 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:06.081 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:06.081 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:06.082 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:06.082 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:07.220 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:07.220 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:07.220 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:07.220 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:07.220 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:07.220 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:07.221 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:07.221 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:08.340 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:08.340 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:08.340 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:08.340 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:08.340 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:08.340 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:08.341 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:08.341 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:09.485 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:09.485 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:09.485 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:09.485 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:09.485 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:09.486 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:09.487 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:09.487 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:10.599 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:10.599 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:10.599 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:10.601 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:10.601 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:10.601 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:10.602 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:10.602 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:11.725 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:11.727 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:11.727 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:11.727 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:11.727 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:11.727 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:11.729 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:11.730 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:12.913 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=708 | NextMeshId=708
+2026-12-28 03:05:12.914 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=708
+2026-12-28 03:05:12.914 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=708
+2026-12-28 03:05:12.915 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=708
+2026-12-28 03:05:12.915 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=708
+2026-12-28 03:05:12.915 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=708
+2026-12-28 03:05:12.926 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=1 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=1 | TexturedMaterials=1 | DisableTextureAlpha=0
+2026-12-28 03:05:12.926 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=709 | NextMeshId=709
+2026-12-28 03:05:14.096 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=709 | NextMeshId=709
+2026-12-28 03:05:14.096 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=709
+2026-12-28 03:05:14.097 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=709
+2026-12-28 03:05:14.097 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=709
+2026-12-28 03:05:14.097 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=709
+2026-12-28 03:05:14.098 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=709
+2026-12-28 03:05:14.105 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=1 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=1 | TexturedMaterials=1 | DisableTextureAlpha=0
+2026-12-28 03:05:14.106 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=710 | NextMeshId=710
+2026-12-28 03:05:15.205 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=710 | NextMeshId=710
+2026-12-28 03:05:15.206 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=710
+2026-12-28 03:05:15.206 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=710
+2026-12-28 03:05:15.207 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=710
+2026-12-28 03:05:15.210 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=710
+2026-12-28 03:05:15.211 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=710
+2026-12-28 03:05:15.220 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=1 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=1 | TexturedMaterials=1 | DisableTextureAlpha=0
+2026-12-28 03:05:15.221 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:16.412 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:16.412 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:16.412 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:16.412 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:16.413 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:16.413 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:16.415 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:16.415 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:17.577 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:17.577 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:17.578 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:17.578 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:17.578 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:17.578 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:17.579 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:17.579 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:18.728 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:18.728 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:18.728 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:18.729 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:18.729 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:18.729 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:18.731 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:18.731 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:19.845 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:19.846 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:19.846 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:19.846 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:19.846 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:19.846 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:19.848 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:19.848 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:20.958 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:20.958 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:20.958 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:20.958 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:20.958 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:20.958 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:20.959 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:20.960 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:22.071 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:22.071 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:22.071 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:22.071 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:22.072 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:22.072 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:22.073 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:22.073 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:23.187 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:23.187 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:23.187 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:23.187 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:23.187 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:23.187 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:23.188 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:23.188 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:24.315 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:24.315 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:24.315 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:24.315 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:24.315 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:24.315 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:24.316 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:24.316 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:25.422 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:25.423 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:25.423 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:25.423 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:25.424 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:25.425 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:25.426 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:25.426 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:26.597 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:26.597 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:26.597 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:26.598 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:26.598 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:26.598 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:26.598 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:26.600 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:27.770 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:27.770 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:27.772 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:27.772 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:27.773 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:27.773 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:27.774 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:27.775 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:28.946 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:28.946 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:28.946 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:28.946 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:28.948 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:28.948 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:28.950 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:28.951 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:30.136 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:30.137 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:30.137 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:30.137 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:30.137 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:30.137 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:30.138 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:30.139 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:31.314 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:31.314 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:31.314 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:31.315 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:31.315 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:31.315 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:31.316 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:31.316 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:32.445 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:32.445 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:32.445 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:32.445 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:32.445 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:32.446 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:32.447 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:32.447 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:33.573 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:33.573 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:33.573 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:33.573 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:33.573 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:33.574 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:33.575 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:33.576 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:34.673 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:34.673 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:34.673 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:34.673 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:34.673 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:34.674 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:34.675 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:34.675 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:35.816 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:35.816 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:35.816 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:35.816 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:35.816 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:35.816 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:35.817 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:35.817 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:36.930 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:36.930 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:36.930 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:36.930 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:36.930 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:36.931 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:36.932 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:36.932 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:38.059 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:38.059 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:38.059 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:38.059 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:38.059 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:38.059 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:38.060 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:38.060 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:39.208 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:39.209 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:39.212 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:39.213 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:39.214 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:39.214 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:39.216 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:39.216 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:40.403 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:40.403 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:40.403 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:40.403 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:40.404 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:40.404 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:40.406 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:40.406 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:41.572 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:41.572 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:41.573 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:41.573 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:41.576 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:41.576 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:41.578 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:41.579 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:42.755 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:42.755 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:42.755 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:42.756 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:42.756 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:42.756 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:42.758 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:42.758 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:43.952 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:43.952 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:43.952 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:43.952 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:43.952 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:43.952 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:43.953 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:43.954 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:45.117 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:45.117 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:45.118 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:45.118 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:45.118 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:45.118 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:45.119 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:45.119 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:46.259 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:46.259 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:46.259 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:46.259 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:46.259 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:46.260 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:46.260 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:46.261 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:47.405 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:47.405 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:47.405 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:47.405 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:47.405 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:47.405 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:47.406 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:47.406 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:48.530 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:48.530 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:48.530 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:48.531 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:48.531 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:48.531 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:48.532 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:48.532 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:49.655 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:49.655 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:49.655 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:49.655 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:49.655 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:49.655 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:49.656 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:49.657 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:50.802 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:50.803 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:50.803 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:50.803 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:50.803 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:50.803 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:50.804 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:50.804 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:51.942 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:51.942 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:51.942 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:51.942 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:51.942 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:51.943 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:51.943 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:51.944 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:53.060 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:53.061 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:53.061 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:53.062 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:53.062 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:53.062 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:53.065 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:53.065 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:54.230 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:54.230 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:54.230 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:54.231 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:54.231 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:54.231 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:54.232 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:54.232 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:55.369 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:55.369 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:55.369 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:55.369 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:55.369 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:55.369 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:55.370 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:55.370 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:56.512 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:56.514 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:56.514 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:56.514 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:56.514 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:56.514 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:56.515 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:56.515 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:57.640 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:57.640 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:57.640 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:57.640 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:57.641 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:57.641 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:57.642 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:57.642 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:58.781 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:58.782 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:58.782 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:58.782 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:58.782 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:58.782 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:58.783 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:58.783 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:59.926 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:05:59.926 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:05:59.926 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:05:59.927 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:05:59.927 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:05:59.927 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:05:59.928 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:05:59.928 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:01.101 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:01.101 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:01.101 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:01.101 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:01.101 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:01.102 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:01.103 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:01.103 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:02.269 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:02.269 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:02.270 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:02.270 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:02.270 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:02.270 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:02.272 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:02.273 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:03.443 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:03.444 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:03.444 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:03.447 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:03.447 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:03.448 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:03.449 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:03.449 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:04.600 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:04.601 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:04.601 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:04.601 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:04.602 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:04.602 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:04.604 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:04.604 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:05.775 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:05.775 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:05.775 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:05.775 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:05.775 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:05.776 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:05.776 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:05.777 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:06.898 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:06.898 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:06.898 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:06.899 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:06.899 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:06.899 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:06.900 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:06.900 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:08.029 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:08.029 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:08.029 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:08.029 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:08.030 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:08.030 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:08.031 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:08.031 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:09.176 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:09.176 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:09.176 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:09.177 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:09.177 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:09.177 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:09.179 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:09.179 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:10.306 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:10.306 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:10.308 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:10.308 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:10.308 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:10.308 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:10.309 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:10.310 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:11.453 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:11.453 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:11.454 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:11.454 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:11.454 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:11.455 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:11.456 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:11.457 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:12.640 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:12.640 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:12.640 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:12.640 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:12.641 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:12.641 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:12.643 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:12.644 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:13.800 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:13.800 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:13.800 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:13.800 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:13.800 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:13.800 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:13.801 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:13.801 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:14.933 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=711 | NextMeshId=711
+2026-12-28 03:06:14.933 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=711
+2026-12-28 03:06:14.933 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=711
+2026-12-28 03:06:14.934 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=711
+2026-12-28 03:06:14.934 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=711
+2026-12-28 03:06:14.934 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=711
+2026-12-28 03:06:14.942 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=1 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=1 | TexturedMaterials=1 | DisableTextureAlpha=0
+2026-12-28 03:06:14.943 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=712 | NextMeshId=712
+2026-12-28 03:06:16.630 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=712 | NextMeshId=712
+2026-12-28 03:06:16.630 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=712
+2026-12-28 03:06:16.630 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=712
+2026-12-28 03:06:16.630 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=712
+2026-12-28 03:06:16.630 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=712
+2026-12-28 03:06:16.630 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=712
+2026-12-28 03:06:16.638 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=1 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=1 | TexturedMaterials=1 | DisableTextureAlpha=0
+2026-12-28 03:06:16.639 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=713 | NextMeshId=713
+2026-12-28 03:06:18.313 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=713 | NextMeshId=713
+2026-12-28 03:06:18.313 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=713
+2026-12-28 03:06:18.313 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=713
+2026-12-28 03:06:18.313 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=713
+2026-12-28 03:06:18.313 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=713
+2026-12-28 03:06:18.314 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=713
+2026-12-28 03:06:18.326 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=2 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=2 | TexturedMaterials=2 | DisableTextureAlpha=0
+2026-12-28 03:06:18.326 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=715 | NextMeshId=715
+2026-12-28 03:06:20.274 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=715 | NextMeshId=715
+2026-12-28 03:06:20.274 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=715
+2026-12-28 03:06:20.274 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=715
+2026-12-28 03:06:20.274 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=715
+2026-12-28 03:06:20.274 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=715
+2026-12-28 03:06:20.274 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=715
+2026-12-28 03:06:20.276 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:20.276 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=715 | NextMeshId=715
+2026-12-28 03:06:21.389 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=715 | NextMeshId=715
+2026-12-28 03:06:21.389 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=715
+2026-12-28 03:06:21.389 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=715
+2026-12-28 03:06:21.389 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=715
+2026-12-28 03:06:21.389 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=715
+2026-12-28 03:06:21.389 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=715
+2026-12-28 03:06:21.390 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:21.390 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=715 | NextMeshId=715
+2026-12-28 03:06:22.506 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=715 | NextMeshId=715
+2026-12-28 03:06:22.506 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=715
+2026-12-28 03:06:22.508 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=715
+2026-12-28 03:06:22.508 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=715
+2026-12-28 03:06:22.508 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=715
+2026-12-28 03:06:22.508 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=715
+2026-12-28 03:06:22.509 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:22.509 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=715 | NextMeshId=715
+2026-12-28 03:06:23.658 [IPC REGISTRY] BUILD START | Type=staticObjectSnapshot | RegistryMeshes=715 | NextMeshId=715
+2026-12-28 03:06:23.658 [IPC REGISTRY] staticObjectSnapshot instance=0 | MeshLookup=HIT | MeshId=200 | RegistryMeshes=715
+2026-12-28 03:06:23.658 [IPC REGISTRY] staticObjectSnapshot instance=1 | MeshLookup=HIT | MeshId=201 | RegistryMeshes=715
+2026-12-28 03:06:23.658 [IPC REGISTRY] staticObjectSnapshot instance=2 | MeshLookup=HIT | MeshId=202 | RegistryMeshes=715
+2026-12-28 03:06:23.658 [IPC REGISTRY] staticObjectSnapshot instance=3 | MeshLookup=HIT | MeshId=203 | RegistryMeshes=715
+2026-12-28 03:06:23.658 [IPC REGISTRY] staticObjectSnapshot instance=4 | MeshLookup=HIT | MeshId=505 | RegistryMeshes=715
+2026-12-28 03:06:23.661 [IPC SNAPSHOT BUILD] staticObjectSnapshot | Meshes=0 | Instances=1424 | Matrices=1424 | NonFiniteMatrices=0 | Materials=0 | TexturedMaterials=0 | DisableTextureAlpha=0
+2026-12-28 03:06:23.661 [IPC REGISTRY] BUILD END | Type=staticObjectSnapshot | RegistryMeshes=715 | NextMeshId=715
