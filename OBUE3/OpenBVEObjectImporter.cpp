@@ -2046,6 +2046,26 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                                     DaytimeTextureId).Add(MID);
                             }
                         }
+
+                        // A train face without a nighttime texture must use
+                        // its daytime texture for both sides of the night blend.
+                        if (bTrainSnapshot && NighttimeTextureId.IsEmpty())
+                        {
+                            TObjectPtr<UTexture2D>* DayTexture =
+                                CreatedTextures.Find(DaytimeTextureId);
+
+                            if (DayTexture && IsValid(DayTexture->Get()))
+                            {
+                                MID->SetTextureParameterValue(
+                                    NightTextureParameterName,
+                                    DayTexture->Get());
+                            }
+                            else
+                            {
+                                PendingNightTextureFallbackMaterials.FindOrAdd(
+                                    DaytimeTextureId).AddUnique(MID);
+                            }
+                        }
                     }
                     if (!NighttimeTextureId.IsEmpty())
                     {
@@ -2154,6 +2174,26 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                                 {
                                     PendingTextureMaterials.FindOrAdd(
                                         DaytimeTextureId).AddUnique(ComponentMID);
+                                }
+
+                                // If there is no night texture, mirror the daytime
+                                // texture into the night slot, including deferred loads.
+                                if (NighttimeTextureId.IsEmpty())
+                                {
+                                    TObjectPtr<UTexture2D>* DayTexture =
+                                        CreatedTextures.Find(DaytimeTextureId);
+
+                                    if (DayTexture && IsValid(DayTexture->Get()))
+                                    {
+                                        ComponentMID->SetTextureParameterValue(
+                                            NightTextureParameterName,
+                                            DayTexture->Get());
+                                    }
+                                    else
+                                    {
+                                        PendingNightTextureFallbackMaterials.FindOrAdd(
+                                            DaytimeTextureId).AddUnique(ComponentMID);
+                                    }
                                 }
                             }
 
@@ -2961,8 +3001,32 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         PendingTextureMaterials.Remove(TextureId);
 
+        // Materials without a nighttime texture use their daytime texture
+        // for both blend inputs, so changing the night blend cannot turn them white.
+        TArray<UMaterialInstanceDynamic*>* NightFallbackMaterials =
+            PendingNightTextureFallbackMaterials.Find(TextureId);
 
+        if (NightFallbackMaterials)
+        {
+            for (UMaterialInstanceDynamic* MID : *NightFallbackMaterials)
+            {
+                if (IsValid(MID))
+                {
+                    MID->SetTextureParameterValue(
+                        NightTextureParameterName,
+                        Texture);
+                }
+            }
 
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE Materials] Applied daytime fallback as nighttime texture %s to %d materials."),
+                *TextureId,
+                NightFallbackMaterials->Num());
+
+            PendingNightTextureFallbackMaterials.Remove(TextureId);
+        }
     }
 
     void AOpenBVEObjectImporter::ApplyNightTextureToPendingMaterials(
