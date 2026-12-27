@@ -36,8 +36,11 @@ class FOpenBVEIpcWorker : public FRunnable
 {
 public:
 
-    explicit FOpenBVEIpcWorker(std::atomic<bool>* InSnapshotImportInProgress)
+    explicit FOpenBVEIpcWorker(
+        std::atomic<bool>* InSnapshotImportInProgress,
+        std::atomic<int32>* InPendingSnapshotHandoffCount)
         : SnapshotImportInProgress(InSnapshotImportInProgress)
+        , PendingSnapshotHandoffCount(InPendingSnapshotHandoffCount)
     {
     }
 
@@ -76,6 +79,10 @@ public:
                     UE_LOG(LogTemp, Display, TEXT("[OpenBVE IPC SNAPSHOT RX] SCENERY | UTF8Bytes=%d | Hash=%08X"), StaticSnapshotUtf8.Length(), CalculateOpenBVEIpcHash(StaticSnapshotResponse));
                     TSharedPtr<FString, ESPMode::ThreadSafe> StaticSnapshotData =
                         MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(StaticSnapshotResponse));
+                    if (PendingSnapshotHandoffCount)
+                    {
+                        PendingSnapshotHandoffCount->fetch_add(1, std::memory_order_acq_rel);
+                    }
                     StaticObjectSnapshotQueue.Enqueue(StaticSnapshotData);
                     if (SnapshotImportInProgress)
                     {
@@ -226,6 +233,10 @@ public:
                         UE_LOG(LogTemp, Display, TEXT("[OpenBVE IPC SNAPSHOT RX] TRAIN | UTF8Bytes=%d | Hash=%08X"), TrainSnapshotUtf8.Length(), CalculateOpenBVEIpcHash(TrainSnapshotResponse));
                         TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
                             MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
+                        if (PendingSnapshotHandoffCount)
+                        {
+                            PendingSnapshotHandoffCount->fetch_add(1, std::memory_order_acq_rel);
+                        }
                         TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
                         if (SnapshotImportInProgress)
                         {
@@ -422,6 +433,7 @@ private:
     FThreadSafeBool bStopRequested = false;
 
     std::atomic<bool>* SnapshotImportInProgress = nullptr;
+    std::atomic<int32>* PendingSnapshotHandoffCount = nullptr;
 
     TQueue<FString, EQueueMode::Mpsc> CommandQueue;
 
@@ -750,6 +762,7 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
     while (Worker->DequeueStaticObjectSnapshot(SnapshotResponse))
     {
         SnapshotCharactersHandedOff += SnapshotResponse.IsValid() ? SnapshotResponse->Len() : 0;
+        PendingSnapshotHandoffCount.fetch_sub(1, std::memory_order_acq_rel);
         StaticObjectSnapshotJson = MoveTemp(SnapshotResponse);
         StaticObjectSnapshotReceived = StaticObjectSnapshotJson.IsValid();
         ++StaticObjectSnapshotRevision;
@@ -760,6 +773,7 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
     while (Worker->DequeueTrainObjectSnapshot(TrainSnapshotResponse))
     {
         SnapshotCharactersHandedOff += TrainSnapshotResponse.IsValid() ? TrainSnapshotResponse->Len() : 0;
+        PendingSnapshotHandoffCount.fetch_sub(1, std::memory_order_acq_rel);
         TrainObjectSnapshotJson = MoveTemp(TrainSnapshotResponse);
         TrainObjectSnapshotReceived = TrainObjectSnapshotJson.IsValid();
         ++TrainObjectSnapshotRevision;
@@ -926,7 +940,9 @@ void AOpenBVEIpcActor::StartWorker()
         return;
     }
 
-    Worker = new FOpenBVEIpcWorker(&bSnapshotImportInProgress);
+    Worker = new FOpenBVEIpcWorker(
+        &bSnapshotImportInProgress,
+        &PendingSnapshotHandoffCount);
 
     WorkerThread = FRunnableThread::Create(
         Worker,
