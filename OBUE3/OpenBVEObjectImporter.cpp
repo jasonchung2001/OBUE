@@ -2049,7 +2049,9 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
                         // A train face without a nighttime texture must use
                         // its daytime texture for both sides of the night blend.
-                        if (bTrainSnapshot && NighttimeTextureId.IsEmpty())
+                        if (bTrainSnapshot &&
+                            !DaytimeTextureId.IsEmpty() &&
+                            NighttimeTextureId.IsEmpty())
                         {
                             TObjectPtr<UTexture2D>* DayTexture =
                                 CreatedTextures.Find(DaytimeTextureId);
