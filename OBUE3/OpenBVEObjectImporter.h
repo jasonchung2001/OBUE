@@ -88,6 +88,7 @@ private:
     bool bSnapshotJsonParseInProgress = false;
     bool bPendingJsonParseIsTrain = false;
     int32 PendingJsonParseRevision = INDEX_NONE;
+    int32 CachedSnapshotJsonLength = 0;
 
     // Cached parsed snapshots, retained while textures are loading.
     TSharedPtr<FJsonObject> CachedSceneryRoot;
@@ -108,7 +109,7 @@ private:
     void ImportTrainSnapshot();
 
     void ImportSnapshotFromJson(
-        const FString& SnapshotJson,
+        FString& SnapshotJson,
         bool bTrainSnapshot,
         int32 SnapshotRevision);
 
