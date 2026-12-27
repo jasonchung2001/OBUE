@@ -370,15 +370,12 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                 if (!FallbackTextureRequestedIds.Contains(TextureId))
                 {
                     FallbackTextureRequestedIds.Add(TextureId);
-                    if (IsValid(IpcActor))
-                    {
-                        IpcActor->RequestTexture(TextureId, true);
-                        UE_LOG(
-                            LogTemp,
-                            Warning,
-                            TEXT("[OpenBVE Textures] Direct loading failed; requested Base64 fallback: %s"),
-                            *TextureId);
-                    }
+                    RequestTextureWithRecovery(TextureId, true);
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[OpenBVE Textures] Direct loading failed; requested Base64 fallback: %s"),
+                        *TextureId);
                 }
                 continue;
             }
@@ -388,7 +385,7 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
                 UE_LOG(
                     LogTemp,
                     Error,
-                    TEXT("[OpenBVE Textures] Image decode failed: %s"),
+                    TEXT("[OpenBVE Textures] Image decode failed; snapshot may retry the request: %s"),
                     *TextureId);
                 continue;
             }
@@ -1208,10 +1205,14 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         int32 MissingCachedTextureCount = 0;
         for (const FString& TextureId : PreparedRequiredTextureIds)
         {
-            if (!DecodedTextures.Contains(TextureId))
+            if (DecodedTextures.Contains(TextureId) ||
+                FailedTextureIds.Contains(TextureId))
             {
-                ++MissingCachedTextureCount;
+                continue;
             }
+
+            RequestTextureWithRecovery(TextureId);
+            ++MissingCachedTextureCount;
         }
 
         if (MissingCachedTextureCount > 0)
@@ -1242,21 +1243,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         // selected and the visible geometry can be imported promptly.
         for (const FString& TextureId : RequiredTextureIds)
         {
-            if (DecodedTextures.Contains(TextureId) ||
-                RequestedTextureIds.Contains(TextureId))
+            if (!DecodedTextures.Contains(TextureId) &&
+                !FailedTextureIds.Contains(TextureId))
             {
-                continue;
+                RequestTextureWithRecovery(TextureId);
             }
-
-            RequestedTextureIds.Add(TextureId);
-            IpcActor->RequestTexture(TextureId);
-
-            UE_LOG(
-                LogTemp,
-                Display,
-                TEXT("[OpenBVE Textures] Requested required texture: %s"),
-                *TextureId
-            );
         }
 
         // Do not preload textures from unrelated cached mesh definitions.
@@ -1271,7 +1262,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
     for (const FString& TextureId : RequiredTextureIds)
     {
-        if (!DecodedTextures.Contains(TextureId))
+        if (!DecodedTextures.Contains(TextureId) &&
+            !FailedTextureIds.Contains(TextureId))
         {
             if (MissingRequiredTextureCount < 10)
             {
@@ -2662,6 +2654,61 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     CachedRevision = INDEX_NONE;
    
     }
+    void AOpenBVEObjectImporter::RequestTextureWithRecovery(
+        const FString& TextureId,
+        bool bIncludePixels)
+    {
+        if (TextureId.IsEmpty() ||
+            FailedTextureIds.Contains(TextureId) ||
+            !IsValid(IpcActor))
+        {
+            return;
+        }
+
+        const double NowSeconds = FPlatformTime::Seconds();
+        if (const double* LastSent = TextureRequestLastSentSeconds.Find(TextureId))
+        {
+            if (NowSeconds - *LastSent < TextureRequestTimeoutSeconds)
+            {
+                return;
+            }
+
+            TextureRequestLastSentSeconds.Remove(TextureId);
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[OpenBVE Textures] Request timed out after %.1f seconds; retrying: %s"),
+                NowSeconds - *LastSent,
+                *TextureId);
+        }
+
+        int32& Attempts = TextureRequestAttempts.FindOrAdd(TextureId);
+        if (Attempts >= MaxTextureRequestAttempts)
+        {
+            FailedTextureIds.Add(TextureId);
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Giving up after %d request attempts; snapshot will continue without this texture: %s"),
+                Attempts,
+                *TextureId);
+            return;
+        }
+
+        ++Attempts;
+        TextureRequestLastSentSeconds.Add(TextureId, NowSeconds);
+        IpcActor->RequestTexture(TextureId, bIncludePixels);
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE Textures] Request attempt %d/%d | IncludePixels=%d | %s"),
+            Attempts,
+            MaxTextureRequestAttempts,
+            bIncludePixels ? 1 : 0,
+            *TextureId);
+    }
+
     bool AOpenBVEObjectImporter::ParseTextureResponse(
         const FString& ResponseText)
     {
@@ -2730,17 +2777,30 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         double TotalFramesNumber = 1.0;
         double FrameIntervalNumber = 0.0;
 
-        if (!Texture->TryGetStringField(TEXT("textureId"), TextureId) ||
-            !Texture->TryGetNumberField(TEXT("width"), WidthNumber) ||
+        if (!Texture->TryGetStringField(TEXT("textureId"), TextureId))
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE Textures] Response is missing textureId.")
+            );
+            return false;
+        }
+
+        // Receiving a response ends the in-flight wait, even if the remaining
+        // payload is malformed. The snapshot retry path can then issue another request.
+        TextureRequestLastSentSeconds.Remove(TextureId);
+
+        if (!Texture->TryGetNumberField(TEXT("width"), WidthNumber) ||
             !Texture->TryGetNumberField(TEXT("height"), HeightNumber) ||
             !Texture->TryGetStringField(TEXT("pixelFormat"), PixelFormat))
         {
             UE_LOG(
                 LogTemp,
                 Error,
-                TEXT("[OpenBVE Textures] Missing required texture fields.")
+                TEXT("[OpenBVE Textures] Missing required texture fields for %s."),
+                *TextureId
             );
-
             return false;
         }
 
