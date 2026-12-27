@@ -204,6 +204,7 @@ private:
     FVector ConvertOpenBVENormal(const FVector& Value) const;
     TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingTextureMaterials;
     TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingNightTextureMaterials;
+    TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingNightTextureFallbackMaterials;
 
     void ApplyTextureToPendingMaterials(
         const FString& TextureId,
