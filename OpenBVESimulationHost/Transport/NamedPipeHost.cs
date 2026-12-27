@@ -112,6 +112,7 @@ namespace OpenBVESimulationHost.Transport
 
                         var handleTimer = Stopwatch.StartNew();
                         UnrealResponse response = HandleRequest(request);
+                        response.SessionGeneration = simulation.SessionGeneration;
                         handleTimer.Stop();
 
                         WriteResponse(
