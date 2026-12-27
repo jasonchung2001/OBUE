@@ -40,6 +40,7 @@ namespace OpenBVESimulationHost.Simulation
                     "[CONNECTION DEBUG] Attempting connection...");
 
                 client.Connect(5000);
+                sessionGeneration++;
 
                 Console.WriteLine(
                     "[CONNECTION DEBUG] Connect() returned. IsConnected: " +
