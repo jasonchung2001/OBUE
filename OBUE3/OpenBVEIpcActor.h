@@ -212,7 +212,18 @@ public:
     bool DequeueTextureRequestDispatched(FString& OutTextureId);
 
     // Hold car-state publication until the importer has completed all pending snapshots.
-    void SetSnapshotImportInProgress(bool bInProgress);
+    void SetSnapshotImportInProgress(bool bInProgress)
+    {
+        if (bSnapshotImportInProgress != bInProgress)
+        {
+            bSnapshotImportInProgress = bInProgress;
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE IPC] Car-state updates %s while snapshots are being imported."),
+                bSnapshotImportInProgress ? TEXT("paused") : TEXT("resumed"));
+        }
+    }
 
 protected:
 
