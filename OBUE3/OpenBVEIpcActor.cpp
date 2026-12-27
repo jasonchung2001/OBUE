@@ -38,9 +38,11 @@ public:
 
     explicit FOpenBVEIpcWorker(
         std::atomic<bool>* InSnapshotImportInProgress,
-        std::atomic<int32>* InPendingSnapshotHandoffCount)
+        std::atomic<int32>* InPendingSnapshotHandoffCount,
+        std::atomic<int64>* InSessionGeneration)
         : SnapshotImportInProgress(InSnapshotImportInProgress)
         , PendingSnapshotHandoffCount(InPendingSnapshotHandoffCount)
+        , SessionGeneration(InSessionGeneration)
     {
     }
 
@@ -52,6 +54,7 @@ public:
         int64 TotalTextureRequestsSent = 0;
         int64 TotalTextureResponseCharacters = 0;
         bool bStaticSnapshotReceived = false;
+        int64 LastSessionGeneration = INDEX_NONE;
 
         // Keep the worker and its queues alive across transient pipe failures.
         // Failed in-flight requests are returned to their queues before reconnecting.
@@ -64,6 +67,20 @@ public:
                     FPlatformProcess::Sleep(0.5f);
                 }
                 continue;
+            }
+
+            const int64 NewSessionGeneration = SessionGeneration
+                ? SessionGeneration->load(std::memory_order_acquire)
+                : 0;
+            if (NewSessionGeneration != LastSessionGeneration)
+            {
+                ResetSessionQueues();
+                LastSessionGeneration = NewSessionGeneration;
+                bStaticSnapshotReceived = false;
+                LastSnapshotRequestTime = FPlatformTime::Seconds();
+                UE_LOG(LogTemp, Warning,
+                    TEXT("[OpenBVE IPC] OpenBVE session changed to %lld; requesting a fresh scenery snapshot."),
+                    NewSessionGeneration);
             }
 
             if (!bStaticSnapshotReceived)
@@ -442,7 +459,25 @@ private:
             return false;
         }
 
-        UE_LOG(LogTemp, Display, TEXT("[OpenBVE IPC] Ping successful."));
+        TSharedPtr<FJsonObject> PingObject;
+        const TSharedRef<TJsonReader<>> PingReader =
+            TJsonReaderFactory<>::Create(PingResponse);
+        int64 NewSessionGeneration = 0;
+        if (FJsonSerializer::Deserialize(PingReader, PingObject) && PingObject.IsValid())
+        {
+            double GenerationValue = 0.0;
+            if (PingObject->TryGetNumberField(TEXT("sessionGeneration"), GenerationValue))
+            {
+                NewSessionGeneration = static_cast<int64>(GenerationValue);
+            }
+        }
+        if (SessionGeneration)
+        {
+            SessionGeneration->store(NewSessionGeneration, std::memory_order_release);
+        }
+        UE_LOG(LogTemp, Display,
+            TEXT("[OpenBVE IPC] Ping successful. Host session generation: %lld"),
+            NewSessionGeneration);
         return true;
     }
 #endif
@@ -451,6 +486,35 @@ private:
 
     std::atomic<bool>* SnapshotImportInProgress = nullptr;
     std::atomic<int32>* PendingSnapshotHandoffCount = nullptr;
+    std::atomic<int64>* SessionGeneration = nullptr;
+
+    void ResetSessionQueues()
+    {
+        TSharedPtr<FString, ESPMode::ThreadSafe> Snapshot;
+        while (StaticObjectSnapshotQueue.Dequeue(Snapshot))
+        {
+            if (PendingSnapshotHandoffCount)
+                PendingSnapshotHandoffCount->fetch_sub(1, std::memory_order_acq_rel);
+        }
+        while (TrainObjectSnapshotQueue.Dequeue(Snapshot))
+        {
+            if (PendingSnapshotHandoffCount)
+                PendingSnapshotHandoffCount->fetch_sub(1, std::memory_order_acq_rel);
+        }
+
+        FString Discarded;
+        while (ResponseQueue.Dequeue(Discarded)) {}
+        while (TextureResponseQueue.Dequeue(Discarded)) {}
+        while (DispatchedTextureRequestQueue.Dequeue(Discarded)) {}
+
+        TPair<FString, FString> TextureRequest;
+        while (TextureRequestQueue.Dequeue(TextureRequest)) {}
+        TextureRequestsQueuedCount.store(0, std::memory_order_release);
+        TextureResponsesPendingCount.store(0, std::memory_order_release);
+
+        if (SnapshotImportInProgress)
+            SnapshotImportInProgress->store(false, std::memory_order_release);
+    }
 
     TQueue<FString, EQueueMode::Mpsc> CommandQueue;
 
@@ -768,6 +832,8 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
         return;
     }
 
+    SessionGeneration = WorkerSessionGeneration.load(std::memory_order_acquire);
+
     const double SnapshotHandoffStartSeconds = FPlatformTime::Seconds();
     int32 SnapshotHandoffs = 0;
     int32 SnapshotCharactersHandedOff = 0;
@@ -959,7 +1025,8 @@ void AOpenBVEIpcActor::StartWorker()
 
     Worker = new FOpenBVEIpcWorker(
         &bSnapshotImportInProgress,
-        &PendingSnapshotHandoffCount);
+        &PendingSnapshotHandoffCount,
+        &WorkerSessionGeneration);
 
     WorkerThread = FRunnableThread::Create(
         Worker,
