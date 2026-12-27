@@ -4,6 +4,8 @@
 #include "GameFramework/Actor.h"
 #include "OpenBVEIpcActor.generated.h"
 
+#include <atomic>
+
 class FRunnableThread;
 class FOpenBVEIpcWorker;
 
@@ -216,7 +218,7 @@ public:
     {
         if (bSnapshotImportInProgress != bInProgress)
         {
-            bSnapshotImportInProgress = bInProgress;
+            bSnapshotImportInProgress.store(bInProgress, std::memory_order_release);
             UE_LOG(
                 LogTemp,
                 Display,
@@ -237,7 +239,7 @@ protected:
 
 private:
 
-    bool bSnapshotImportInProgress = false;
+    std::atomic<bool> bSnapshotImportInProgress{ false };
 
     FOpenBVEIpcWorker* Worker = nullptr;
 
