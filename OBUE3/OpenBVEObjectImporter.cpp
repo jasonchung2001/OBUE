@@ -1737,17 +1737,50 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
                 UMaterialInterface* ParentMaterial = nullptr;
 
-
                 if (bIsAdditive && IsValid(AdditiveMaterialTemplate))
                 {
+                    // Additive materials retain their dedicated blend-mode template.
                     ParentMaterial = AdditiveMaterialTemplate.Get();
+                }
+                else if (bTrainSnapshot)
+                {
+                    // Train materials are unlit regardless of their OpenBVE emissive flag.
+                    // Keep alpha handling by selecting the matching unlit variant.
+                    if (bHasMaterialAlpha &&
+                        IsValid(TranslucentUnlitMaterialTemplate))
+                    {
+                        ParentMaterial = TranslucentUnlitMaterialTemplate.Get();
+                    }
+                    else if (bUseTextureAlpha &&
+                        IsValid(MaskedUnlitMaterialTemplate))
+                    {
+                        ParentMaterial = MaskedUnlitMaterialTemplate.Get();
+                    }
+                    else if (IsValid(UnlitMaterialTemplate))
+                    {
+                        ParentMaterial = UnlitMaterialTemplate.Get();
+                    }
+                    else if (bUseTextureAlpha &&
+                        IsValid(MaskedDitherMaterialTemplate))
+                    {
+                        ParentMaterial = MaskedDitherMaterialTemplate.Get();
+                    }
+                    else if ((bHasMaterialAlpha || bUseTextureAlpha) &&
+                        IsValid(TranslucentMaterialTemplate))
+                    {
+                        ParentMaterial = TranslucentMaterialTemplate.Get();
+                    }
+                    else if (IsValid(TexturedMaterialTemplate))
+                    {
+                        ParentMaterial = TexturedMaterialTemplate.Get();
+                    }
                 }
                 else if (
                     bIsEmissive &&
                     bUseTextureAlpha &&
                     IsValid(MaskedUnlitMaterialTemplate))
                 {
-                    // Emissive faces with texture alpha need both unlit shading
+                    // Emissive scenery faces with texture alpha need unlit shading
                     // and the masked/dithered alpha test.
                     ParentMaterial = MaskedUnlitMaterialTemplate.Get();
                 }
@@ -1757,8 +1790,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     !bUseTextureAlpha &&
                     IsValid(UnlitMaterialTemplate))
                 {
-                    // Opaque emissive faces retain their texture and vertex/material tint,
-                    // but bypass scene lighting and shadowing.
+                    // Opaque emissive scenery bypasses scene lighting.
                     ParentMaterial = UnlitMaterialTemplate.Get();
                 }
                 else if (
@@ -1777,7 +1809,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 {
                     ParentMaterial = TexturedMaterialTemplate.Get();
                 }
-                else
+
+                if (!IsValid(ParentMaterial))
                 {
                     ParentMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
                 }
