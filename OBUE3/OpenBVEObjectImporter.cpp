@@ -1716,6 +1716,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 ImportedTrainMeshIdsByInstanceId.Find(InstanceId);
             if (ExistingMeshId && *ExistingMeshId != IncomingMeshId)
             {
+                const int32 PreviousMeshId = *ExistingMeshId;
                 if (TObjectPtr<UProceduralMeshComponent>* ExistingComponent =
                     TargetComponentsByInstanceId.Find(InstanceId))
                 {
@@ -1735,7 +1736,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     Warning,
                     TEXT("[OpenBVE Train Objects] Rebuilding instance %d because mesh changed (%d -> %d)."),
                     InstanceId,
-                    *ExistingMeshId,
+                    PreviousMeshId,
                     IncomingMeshId);
             }
         }
