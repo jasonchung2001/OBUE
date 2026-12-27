@@ -1,0 +1,215 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Containers/Queue.h"
+#include "OpenBVEObjectImporter.generated.h"
+
+class AOpenBVEIpcActor;
+class UProceduralMeshComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class FJsonObject;
+
+/**
+ * Builds static OpenBVE track objects from the snapshot supplied by AOpenBVEIpcActor.
+ * This first importer creates one procedural component per exported instance.
+ */
+UCLASS()
+class OBUE3_API AOpenBVEObjectImporter : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AOpenBVEObjectImporter();
+
+    virtual void Tick(float DeltaTime) override;
+
+    UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "OpenBVE|Objects")
+    TObjectPtr<AOpenBVEIpcActor> IpcActor = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Objects")
+    double OpenBVEUnitsToCentimeters = 100.0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Objects")
+    bool bInvertOpenBVEHorizontalAxis = true;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Objects")
+    bool bReverseTriangleWinding = true;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Objects")
+    bool bImportAutomatically = true;
+
+    UFUNCTION(BlueprintCallable, Category = "OpenBVE|Objects")
+    void ImportSnapshot();
+
+    UFUNCTION(BlueprintCallable, Category = "OpenBVE|Objects")
+    void ClearImportedObjects();
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
+    int32 ImportedInstanceCount = 0;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "OpenBVE|Objects")
+    int32 ImportedMeshCount = 0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> TexturedMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> AdditiveMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> TranslucentMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> MaskedDitherMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> UnlitMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> TranslucentUnlitMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> MaskedUnlitMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    FName TextureParameterName = TEXT("OpenBVETexture");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    FName NightTextureParameterName = TEXT("OpenBVENightTexture");
+
+protected:
+    virtual void BeginPlay() override;
+
+private:
+    bool bHasImportedSnapshot = false;
+    int32 LastProcessedSnapshotRevision = INDEX_NONE;
+    int32 LastProcessedTrainSnapshotRevision = INDEX_NONE;
+    // Sequential snapshot processing.
+    bool bSnapshotProcessingActive = false;
+    bool bActiveSnapshotIsTrain = false;
+    int32 ActiveSnapshotRevision = INDEX_NONE;
+    TSharedPtr<FString, ESPMode::ThreadSafe> ActiveSnapshotJson;
+
+    // Snapshot JSON is deserialized on a worker thread. Only the game-thread
+    // completion callback updates the parsed-root caches below.
+    bool bSnapshotJsonParseInProgress = false;
+    bool bPendingJsonParseIsTrain = false;
+    int32 PendingJsonParseRevision = INDEX_NONE;
+    int32 CachedSnapshotJsonLength = 0;
+
+    // Cached parsed snapshots, retained while textures are loading.
+    TSharedPtr<FJsonObject> CachedSceneryRoot;
+    TSharedPtr<FJsonObject> CachedTrainRoot;
+    TMap<int32, TSharedPtr<FJsonObject>> CachedMeshDefinitions;
+
+    // Reuse required-texture discovery while a snapshot waits for texture decoding.
+    bool bPreparedTextureWaitCacheValid = false;
+    bool bPreparedTextureWaitIsTrain = false;
+    int32 PreparedTextureWaitRevision = INDEX_NONE;
+    TSet<FString> PreparedRequiredTextureIds;
+
+    int32 CachedSceneryRevision = INDEX_NONE;
+    int32 CachedTrainRevision = INDEX_NONE;
+
+    
+
+    void ImportTrainSnapshot();
+
+    void ImportSnapshotFromJson(
+        TSharedPtr<FString, ESPMode::ThreadSafe>& SnapshotJson,
+        bool bTrainSnapshot,
+        int32 SnapshotRevision);
+
+    struct FOpenBVETexturePixels
+    {
+        int32 Width = 0;
+        int32 Height = 0;
+        FString TexturePath;
+
+        TArray<uint8> RGBA;
+        bool bHasTransparency = false;
+
+        int32 CurrentFrame = 0;
+        int32 TotalFrames = 1;
+        double FrameInterval = 0.0;
+        int32 TransparentPixelCount = 0;
+        int32 SemiTransparentPixelCount = 0;
+        int32 OpaquePixelCount = 0;
+        double DecodeMs = 0.0;
+        bool bNeedsFallback = false;
+        bool bDecodeFailed = false;
+    };
+
+    using FOpenBVETextureDecodeResult = TPair<FString, FOpenBVETexturePixels>;
+    using FOpenBVETextureDecodeQueue = TQueue<
+        TSharedPtr<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe>, EQueueMode::Mpsc>;
+
+    // Response backlog and decode state are owned by the game thread.
+    TQueue<FString, EQueueMode::Spsc> PendingTextureResponseQueue;
+    TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> CompletedTextureDecodeQueue;
+    TSet<FString> PendingTextureDecodeIds;
+    int32 ActiveTextureDecodeJobs = 0;
+    TSharedPtr<FThreadSafeCounter, ESPMode::ThreadSafe> CompletedTextureResultsPending;
+
+    // Rolling texture pipeline telemetry (game-thread owned).
+    double LastTexturePipelineTelemetryTime = 0.0;
+    int64 TextureDecodeCompletionsTotal = 0;
+    int64 TexturesCreatedTotal = 0;
+    double TextureDecodeMsMax = 0.0;
+    double TextureCreateMsMax = 0.0;
+    int32 TextureDecodeCompletionsSinceTelemetry = 0;
+    int32 TexturesCreatedSinceTelemetry = 0;
+    int64 TextureBytesCreatedSinceTelemetry = 0;
+    double TextureDecodeMsSinceTelemetry = 0.0;
+    double TextureCreateMsSinceTelemetry = 0.0;
+
+    TMap<FString, FOpenBVETexturePixels> DecodedTextures;
+
+    // Unreal textures created from the decoded OpenBVE RGBA data.
+    UPROPERTY(Transient)
+    TMap<FString, TObjectPtr<UTexture2D>> CreatedTextures;
+
+    UTexture2D* CreateTextureFromPixels(
+        const FString& TextureId,
+        const FOpenBVETexturePixels& Pixels);
+
+    TSet<FString> RequestedTextureIds;
+    TSet<FString> FallbackTextureRequestedIds;
+
+    bool ParseTextureResponse(const FString& ResponseText);
+
+    // Scenery objects
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UProceduralMeshComponent>> ImportedComponents;
+
+    TMap<int32, TObjectPtr<UProceduralMeshComponent>> ImportedComponentsByInstanceId;
+
+    
+    // Train objects
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UProceduralMeshComponent>> ImportedTrainComponents;
+
+    // Train interior objects
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UProceduralMeshComponent>> ImportedTrainInteriorComponents;
+
+    TMap<int32, TObjectPtr<UProceduralMeshComponent>> ImportedTrainComponentsByInstanceId;
+
+    FVector ConvertOpenBVEPosition(const FVector& Value) const;
+    FVector ConvertOpenBVENormal(const FVector& Value) const;
+    TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingTextureMaterials;
+    TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingNightTextureMaterials;
+
+    // Materials waiting for their daytime texture to be used as a night fallback.
+    TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingNightTextureFallbackMaterials;
+
+    void ApplyTextureToPendingMaterials(
+        const FString& TextureId,
+        UTexture2D* Texture);
+
+    void ApplyNightTextureToPendingMaterials(
+        const FString& TextureId,
+        UTexture2D* Texture);
+};

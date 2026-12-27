@@ -1,0 +1,1072 @@
+#include "OpenBVEIpcActor.h"
+
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+#include "HAL/Runnable.h"
+#include "HAL/RunnableThread.h"
+#include "Containers/Queue.h"
+
+#include <cstring>
+#include <atomic>
+
+#if PLATFORM_WINDOWS
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include <Windows.h>
+#include "Windows/HideWindowsPlatformTypes.h"
+#endif
+
+// ============================================================
+// Background IPC worker
+// ============================================================
+
+class FOpenBVEIpcWorker : public FRunnable
+{
+public:
+
+    virtual uint32 Run() override
+    {
+#if PLATFORM_WINDOWS
+
+        const wchar_t* PipeName =
+            L"\\\\.\\pipe\\OpenBVE.Unreal";
+
+        HANDLE Handle = INVALID_HANDLE_VALUE;
+        double LastSnapshotRequestTime = FPlatformTime::Seconds();
+        double LastTextureTelemetryTime = FPlatformTime::Seconds();
+        int64 TotalTextureRequestsSent = 0;
+        int64 TotalTextureResponseCharacters = 0;
+
+
+        while (!bStopRequested)
+        {
+            Handle = CreateFileW(
+                PipeName,
+                GENERIC_READ | GENERIC_WRITE,
+                0,
+                nullptr,
+                OPEN_EXISTING,
+                0,
+                nullptr
+            );
+
+            if (Handle != INVALID_HANDLE_VALUE)
+            {
+                break;
+            }
+
+            WaitNamedPipeW(PipeName, 1000);
+            FPlatformProcess::Sleep(0.1f);
+        }
+
+        if (bStopRequested)
+        {
+            return 0;
+        }
+
+        if (Handle == INVALID_HANDLE_VALUE)
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE IPC] Connection failed.")
+            );
+
+            return 0;
+        }
+
+        PipeHandle = Handle;
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE IPC] Worker connected.")
+        );
+
+        FString PingResponse;
+
+        if (!SendRequest(
+            "{\"type\":\"ping\"}\n",
+            PingResponse))
+        {
+            UE_LOG(
+                LogTemp,
+                Error,
+                TEXT("[OpenBVE IPC] Ping failed.")
+            );
+
+            CloseConnection();
+            return 0;
+        }
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE IPC] Ping successful.")
+        );
+
+        // Request the static-object snapshot once after connecting.
+        // The snapshot can be much larger than ordinary train-state responses.
+        FString StaticSnapshotResponse;
+        const double StaticSnapshotRequestStartSeconds = FPlatformTime::Seconds();
+        if (SendRequest(
+            "{\"type\":\"getStaticObjectSnapshot\"}\n",
+            StaticSnapshotResponse))
+        {
+            const double StaticSnapshotRequestMs =
+                (FPlatformTime::Seconds() - StaticSnapshotRequestStartSeconds) * 1000.0;
+            const int32 StaticSnapshotCharacters = StaticSnapshotResponse.Len();
+            TSharedPtr<FString, ESPMode::ThreadSafe> StaticSnapshotData =
+                MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(StaticSnapshotResponse));
+            StaticObjectSnapshotQueue.Enqueue(StaticSnapshotData);
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE IPC PERF] Static snapshot transfer: %.1f ms | %d characters"),
+                StaticSnapshotRequestMs,
+                StaticSnapshotCharacters
+            );
+        }
+        else
+        {
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[OpenBVE IPC] Static-object snapshot request failed. Train-state polling will continue.")
+            );
+        }
+
+        while (!bStopRequested)
+        {
+            // Process queued control commands first.
+
+            FString Command;
+
+            while (CommandQueue.Dequeue(Command))
+            {
+                FTCHARToUTF8 Converted(*Command);
+
+                FString CommandResponse;
+
+                if (SendRequest(
+                    Converted.Get(),
+                    CommandResponse))
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Display,
+                        TEXT("[OpenBVE IPC] Control response: %s"),
+                        *CommandResponse
+                    );
+                }
+                else
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Error,
+                        TEXT("[OpenBVE IPC] Control request failed.")
+                    );
+
+                    bStopRequested = true;
+                    break;
+                }
+            }
+
+            if (bStopRequested)
+            {
+                break;
+            }
+
+            // Prioritize texture transfer in bounded batches. State polling still
+            // runs after each batch, but expensive train snapshots are deferred
+            // until the texture queue has drained.
+            constexpr int32 MaxTextureRequestsPerCycle = 8;
+            int32 TextureRequestsThisCycle = 0;
+            int64 TextureResponseCharactersThisCycle = 0;
+            const double TextureBatchStartSeconds = FPlatformTime::Seconds();
+            FString TextureRequest;
+
+            while (TextureRequestsThisCycle < MaxTextureRequestsPerCycle &&
+                TextureRequestQueue.Dequeue(TextureRequest))
+            {
+                TextureRequestsQueuedCount.fetch_sub(1, std::memory_order_relaxed);
+                FTCHARToUTF8 Converted(*TextureRequest);
+
+                FString TextureResponse;
+                if (SendRequest(
+                    Converted.Get(),
+                    TextureResponse))
+                {
+                    TextureResponseQueue.Enqueue(TextureResponse);
+                    ++TextureRequestsThisCycle;
+                    ++TotalTextureRequestsSent;
+                    TextureResponseCharactersThisCycle += TextureResponse.Len();
+                    TotalTextureResponseCharacters += TextureResponse.Len();
+                }
+                else
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Error,
+                        TEXT("[OpenBVE IPC] Texture request failed: %s"),
+                        *TextureRequest
+                    );
+
+                    bStopRequested = true;
+                    break;
+                }
+            }
+
+            const double TextureBatchMs =
+                (FPlatformTime::Seconds() - TextureBatchStartSeconds) * 1000.0;
+
+            if (bStopRequested)
+            {
+                break;
+            }
+
+            // Keep simulation-state updates alive between texture batches.
+            const double StateRequestStartSeconds = FPlatformTime::Seconds();
+            FString StateResponse;
+
+            if (!SendRequest(
+                "{\"type\":\"getState\"}\n",
+                StateResponse))
+            {
+                UE_LOG(
+                    LogTemp,
+                    Error,
+                    TEXT("[OpenBVE IPC] State request failed.")
+                );
+
+                break;
+            }
+
+            ResponseQueue.Enqueue(StateResponse);
+            const double StateRequestMs =
+                (FPlatformTime::Seconds() - StateRequestStartSeconds) * 1000.0;
+
+            // Train snapshots can be very large and block the sequential pipe
+            // server. Only request one when this cycle was idle and no queued
+            // texture work remains.
+            const bool bTextureQueueHasPendingRequests =
+                TextureRequestsQueuedCount.load(std::memory_order_relaxed) > 0;
+            const bool bTrainSnapshotDeferred =
+                TextureRequestsThisCycle > 0 || bTextureQueueHasPendingRequests;
+            const double CurrentTime = FPlatformTime::Seconds();
+
+            if (!bTrainSnapshotDeferred &&
+                CurrentTime - LastSnapshotRequestTime >= 1.0)
+            {
+                FString TrainSnapshotResponse;
+
+                if (SendRequest(
+                    "{\"type\":\"getTrainObjectSnapshot\"}\n",
+                    TrainSnapshotResponse))
+                {
+                    const int32 TrainSnapshotCharacters = TrainSnapshotResponse.Len();
+                    TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
+                        MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
+                    TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
+
+                    UE_LOG(
+                        LogTemp,
+                        Display,
+                        TEXT("[OpenBVE IPC] Train-object snapshot received (%d characters)."),
+                        TrainSnapshotCharacters
+                    );
+                }
+                else
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[OpenBVE IPC] Train-object snapshot request failed.")
+                    );
+                }
+
+                LastSnapshotRequestTime = FPlatformTime::Seconds();
+            }
+
+            // Emit a compact progress report every two seconds so a stalled
+            // transfer can be distinguished from slow decode or texture upload.
+            const double TelemetryTime = FPlatformTime::Seconds();
+            if (TelemetryTime - LastTextureTelemetryTime >= 2.0)
+            {
+                const int32 QueuedTextureRequests =
+                    TextureRequestsQueuedCount.load(std::memory_order_relaxed);
+
+                UE_LOG(
+                    LogTemp,
+                    Display,
+                    TEXT("[OpenBVE IPC PERF] Texture queue: %d | Sent total: %lld | Response characters total: %lld | Last batch: %d requests / %.1f ms / %lld characters | State request: %.1f ms | Train snapshot deferred: %d"),
+                    QueuedTextureRequests,
+                    TotalTextureRequestsSent,
+                    TotalTextureResponseCharacters,
+                    TextureRequestsThisCycle,
+                    TextureBatchMs,
+                    TextureResponseCharactersThisCycle,
+                    StateRequestMs,
+                    bTrainSnapshotDeferred ? 1 : 0
+                );
+
+                LastTextureTelemetryTime = TelemetryTime;
+            }
+
+            // Keep a short pause after full batches so texture requests are
+            // serviced promptly; retain the normal idle polling cadence otherwise.
+            if (!bStopRequested)
+            {
+                const float SleepSeconds =
+                    TextureRequestsThisCycle == MaxTextureRequestsPerCycle
+                    ? 0.005f
+                    : 0.05f;
+
+                FPlatformProcess::Sleep(SleepSeconds);
+            }
+        }
+
+        CloseConnection();
+
+#endif
+
+        return 0;
+    }
+
+    virtual void Stop() override
+    {
+        UE_LOG(LogTemp, Warning,
+            TEXT("[OpenBVE IPC DEBUG] Worker Stop() called."));
+
+        bStopRequested = true;
+    }
+
+    void QueueGetTexture(
+        const FString& TextureId,
+        bool bIncludePixels)
+    {
+        if (TextureId.IsEmpty())
+        {
+            return;
+        }
+
+        FString Request = FString::Printf(
+            TEXT("{\"type\":\"getTexture\",\"textureId\":\"%s\",\"includePixels\":%s}\n"),
+            *TextureId,
+            bIncludePixels ? TEXT("true") : TEXT("false")
+        );
+        
+
+        TextureRequestsQueuedCount.fetch_add(1, std::memory_order_relaxed);
+        TextureRequestQueue.Enqueue(Request);
+    }
+    void QueueSetHandles(
+        int32 Power,
+        int32 Brake,
+        int32 Reverser
+    )
+    {
+        FString Command = FString::Printf(
+            TEXT(
+                "{\"type\":\"setHandles\","
+                "\"powerNotch\":%d,"
+                "\"brakeNotch\":%d,"
+                "\"reverser\":%d}\n"
+            ),
+            Power,
+            Brake,
+            Reverser
+        );
+
+        CommandQueue.Enqueue(Command);
+    }
+
+    bool DequeueResponse(FString& OutResponse)
+    {
+        return ResponseQueue.Dequeue(OutResponse);
+    }
+
+    bool DequeueStaticObjectSnapshot(TSharedPtr<FString, ESPMode::ThreadSafe>& OutResponse)
+    {
+        return StaticObjectSnapshotQueue.Dequeue(OutResponse);
+    }
+
+    bool DequeueTrainObjectSnapshot(TSharedPtr<FString, ESPMode::ThreadSafe>& OutResponse)
+    {
+        return TrainObjectSnapshotQueue.Dequeue(OutResponse);
+    }
+    bool DequeueTextureResponse(FString& OutResponse)
+    {
+        return TextureResponseQueue.Dequeue(OutResponse);
+    }
+
+private:
+
+    FThreadSafeBool bStopRequested = false;
+
+    TQueue<FString, EQueueMode::Mpsc> CommandQueue;
+
+    TQueue<FString, EQueueMode::Mpsc> ResponseQueue;
+
+    TQueue<TSharedPtr<FString, ESPMode::ThreadSafe>, EQueueMode::Mpsc> StaticObjectSnapshotQueue;
+    TQueue<TSharedPtr<FString, ESPMode::ThreadSafe>, EQueueMode::Mpsc> TrainObjectSnapshotQueue;
+
+    TQueue<FString, EQueueMode::Mpsc> TextureRequestQueue;
+    std::atomic<int32> TextureRequestsQueuedCount{ 0 };
+
+    TQueue<FString, EQueueMode::Mpsc> TextureResponseQueue;
+
+#if PLATFORM_WINDOWS
+
+    HANDLE PipeHandle = INVALID_HANDLE_VALUE;
+
+    bool SendRequest(
+        const char* Request,
+        FString& OutResponse
+    )
+    {
+        if (PipeHandle == INVALID_HANDLE_VALUE)
+        {
+            return false;
+        }
+
+        DWORD TotalBytes = static_cast<DWORD>(
+            strlen(Request)
+            );
+
+        DWORD TotalWritten = 0;
+
+        while (TotalWritten < TotalBytes && !bStopRequested)
+        {
+            DWORD BytesWritten = 0;
+
+            BOOL Result = WriteFile(
+                PipeHandle,
+                Request + TotalWritten,
+                TotalBytes - TotalWritten,
+                &BytesWritten,
+                nullptr
+            );
+
+            if (!Result || BytesWritten == 0)
+            {
+                UE_LOG(LogTemp, Error,
+                    TEXT("[OpenBVE IPC DEBUG] WriteFile failed. Error: %lu"),
+                    GetLastError());
+                return false;
+            }
+
+            TotalWritten += BytesWritten;
+        }
+
+        if (bStopRequested)
+        {
+            return false;
+        }
+
+        TArray<char> Response;
+        Response.Reserve(64 * 1024);
+
+        // Static-object snapshots can be several megabytes. Keep a hard limit
+        // to avoid unbounded allocation if the pipe sends malformed data.
+        constexpr int32 MaxResponseBytes = 64 * 1024 * 1024;
+        bool bReceivedNewline = false;
+
+        while (!bStopRequested && Response.Num() < MaxResponseBytes)
+        {
+            DWORD AvailableBytes = 0;
+
+            BOOL PeekResult = PeekNamedPipe(
+                PipeHandle,
+                nullptr,
+                0,
+                nullptr,
+                &AvailableBytes,
+                nullptr
+            );
+
+            if (!PeekResult)
+            {
+                return false;
+            }
+
+            if (AvailableBytes == 0)
+            {
+                FPlatformProcess::Sleep(0.001f);
+                continue;
+            }
+
+            char Buffer[64 * 1024];
+
+            const DWORD RemainingBytes =
+                static_cast<DWORD>(MaxResponseBytes - Response.Num());
+
+            const DWORD BytesToRead =
+                FMath::Min(
+                    AvailableBytes,
+                    FMath::Min(
+                        static_cast<DWORD>(sizeof(Buffer)),
+                        RemainingBytes
+                    )
+                );
+
+            DWORD BytesRead = 0;
+
+            BOOL ReadResult = ReadFile(
+                PipeHandle,
+                Buffer,
+                BytesToRead,
+                &BytesRead,
+                nullptr
+            );
+
+            if (!ReadResult || BytesRead == 0)
+            {
+                return false;
+            }
+
+            int32 NewlineIndex = INDEX_NONE;
+
+            for (DWORD i = 0; i < BytesRead; i++)
+            {
+                if (Buffer[i] == '\n')
+                {
+                    NewlineIndex = static_cast<int32>(i);
+                    break;
+                }
+            }
+
+            const int32 BytesToAppend =
+                NewlineIndex == INDEX_NONE
+                ? static_cast<int32>(BytesRead)
+                : NewlineIndex;
+
+            Response.Append(Buffer, BytesToAppend);
+
+            if (NewlineIndex != INDEX_NONE)
+            {
+                bReceivedNewline = true;
+                break;
+            }
+        }
+        if (!bReceivedNewline)
+        {
+            UE_LOG(LogTemp, Error,
+                TEXT("[OpenBVE IPC DEBUG] Response ended without newline. Bytes: %d"),
+                Response.Num());
+        }
+        if (!bReceivedNewline || bStopRequested)
+        {
+            return false;
+        }
+
+
+        uint32 Hash = 2166136261u;
+
+        int32 HashLength = Response.Num();
+
+        if (HashLength > 0 && Response[HashLength - 1] == '\r')
+        {
+            --HashLength;
+        }
+
+        for (int32 i = 0; i < HashLength; ++i)
+        {
+            Hash ^= static_cast<uint8>(Response[i]);
+            Hash *= 16777619u;
+        }
+
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OBUE IPC HASH] Bytes=%d Hash=%08X"),
+            HashLength,
+            Hash
+        );
+
+        Response.Add('\0');
+
+        OutResponse = UTF8_TO_TCHAR(Response.GetData());
+
+        return true;
+    }
+
+    void CloseConnection()
+    {
+        if (PipeHandle != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(PipeHandle);
+
+            PipeHandle = INVALID_HANDLE_VALUE;
+
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE IPC] Connection closed.")
+            );
+        }
+    }
+
+#endif
+};
+
+// ============================================================
+// Unreal Actor
+// ============================================================
+
+AOpenBVEIpcActor::AOpenBVEIpcActor()
+{
+    PrimaryActorTick.bCanEverTick = true;
+}
+
+void AOpenBVEIpcActor::BeginPlay()
+{
+    Super::BeginPlay();
+
+    StartWorker();
+}
+
+void AOpenBVEIpcActor::Tick(float DeltaTime)
+{
+    Super::Tick(DeltaTime);
+
+    if (Worker == nullptr)
+    {
+        return;
+    }
+
+    FString Response;
+
+    while (Worker->DequeueResponse(Response))
+    {
+        ParseStateResponse(Response);
+    }
+
+    const double SnapshotHandoffStartSeconds = FPlatformTime::Seconds();
+    int32 SnapshotHandoffs = 0;
+    int32 SnapshotCharactersHandedOff = 0;
+
+    TSharedPtr<FString, ESPMode::ThreadSafe> SnapshotResponse;
+    while (Worker->DequeueStaticObjectSnapshot(SnapshotResponse))
+    {
+        SnapshotCharactersHandedOff += SnapshotResponse.IsValid() ? SnapshotResponse->Len() : 0;
+        StaticObjectSnapshotJson = MoveTemp(SnapshotResponse);
+        StaticObjectSnapshotReceived = StaticObjectSnapshotJson.IsValid();
+        ++StaticObjectSnapshotRevision;
+        ++SnapshotHandoffs;
+    }
+
+    TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotResponse;
+    while (Worker->DequeueTrainObjectSnapshot(TrainSnapshotResponse))
+    {
+        SnapshotCharactersHandedOff += TrainSnapshotResponse.IsValid() ? TrainSnapshotResponse->Len() : 0;
+        TrainObjectSnapshotJson = MoveTemp(TrainSnapshotResponse);
+        TrainObjectSnapshotReceived = TrainObjectSnapshotJson.IsValid();
+        ++TrainObjectSnapshotRevision;
+        ++SnapshotHandoffs;
+    }
+
+    const double SnapshotHandoffMs =
+        (FPlatformTime::Seconds() - SnapshotHandoffStartSeconds) * 1000.0;
+    if (SnapshotHandoffs > 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE IPC PERF] Game-thread snapshot handoff: %.3f ms | Snapshots: %d | Characters: %d"),
+            SnapshotHandoffMs,
+            SnapshotHandoffs,
+            SnapshotCharactersHandedOff
+        );
+    }
+}
+
+void AOpenBVEIpcActor::EndPlay(
+    const EEndPlayReason::Type EndPlayReason
+)
+{
+    UE_LOG(LogTemp, Warning,
+        TEXT("[OpenBVE IPC DEBUG] Actor EndPlay called. Reason: %d"),
+        static_cast<int32>(EndPlayReason));
+
+    StopWorker();
+
+    Super::EndPlay(EndPlayReason);
+}
+
+// ============================================================
+// Control interface
+// ============================================================
+
+void AOpenBVEIpcActor::SetTrainHandles(
+    int32 NewPowerNotch,
+    int32 NewBrakeNotch,
+    int32 NewReverser
+)
+{
+    if (Worker == nullptr)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE IPC] Cannot send controls: worker unavailable.")
+        );
+
+        return;
+    }
+
+    Worker->QueueSetHandles(
+        NewPowerNotch,
+        NewBrakeNotch,
+        NewReverser
+    );
+
+    UE_LOG(
+        LogTemp,
+        Display,
+        TEXT(
+            "[OpenBVE IPC] Queued handles: "
+            "Power=%d Brake=%d Reverser=%d"
+        ),
+        NewPowerNotch,
+        NewBrakeNotch,
+        NewReverser
+    );
+}
+
+
+void AOpenBVEIpcActor::RequestTexture(
+    const FString& TextureId,
+    bool bIncludePixels)
+{
+    if (Worker == nullptr)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE IPC] Cannot request texture: worker unavailable.")
+        );
+
+        return;
+    }
+
+    Worker->QueueGetTexture(TextureId, bIncludePixels);
+}
+
+bool AOpenBVEIpcActor::DequeueTextureResponse(FString& OutResponse)
+{
+    if (Worker == nullptr)
+    {
+        return false;
+    }
+
+    return Worker->DequeueTextureResponse(OutResponse);
+}
+// ============================================================
+// Worker management
+// ============================================================
+
+void AOpenBVEIpcActor::StartWorker()
+{
+    if (Worker != nullptr)
+    {
+        return;
+    }
+
+    Worker = new FOpenBVEIpcWorker();
+
+    WorkerThread = FRunnableThread::Create(
+        Worker,
+        TEXT("OpenBVE_IPC_Worker"),
+        0,
+        TPri_Normal
+    );
+
+    if (WorkerThread == nullptr)
+    {
+        delete Worker;
+        Worker = nullptr;
+
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[OpenBVE IPC] Failed to create worker thread.")
+        );
+    }
+}
+
+void AOpenBVEIpcActor::StopWorker()
+{
+    if (Worker != nullptr)
+    {
+        Worker->Stop();
+    }
+
+    if (WorkerThread != nullptr)
+    {
+        WorkerThread->WaitForCompletion();
+
+        delete WorkerThread;
+        WorkerThread = nullptr;
+    }
+
+    if (Worker != nullptr)
+    {
+        delete Worker;
+        Worker = nullptr;
+    }
+
+    UE_LOG(
+        LogTemp,
+        Display,
+        TEXT("[OpenBVE IPC] Worker stopped.")
+    );
+}
+
+// ============================================================
+// JSON parsing
+// ============================================================
+
+bool AOpenBVEIpcActor::ParseStateResponse(
+    const FString& ResponseText
+)
+{
+    TSharedPtr<FJsonObject> RootObject;
+
+    TSharedRef<TJsonReader<>> Reader =
+        TJsonReaderFactory<>::Create(ResponseText);
+
+    if (!FJsonSerializer::Deserialize(Reader, RootObject)
+        || !RootObject.IsValid())
+    {
+        return false;
+    }
+
+    FString ResponseType;
+    FString ResponseStatus;
+
+    RootObject->TryGetStringField(
+        TEXT("type"),
+        ResponseType
+    );
+
+    RootObject->TryGetStringField(
+        TEXT("status"),
+        ResponseStatus
+    );
+
+    if (ResponseType != TEXT("state")
+        || ResponseStatus != TEXT("ok"))
+    {
+        return false;
+    }
+
+    // Retrieve the state object.
+    const TSharedPtr<FJsonObject>* StateObject = nullptr;
+
+    if (!RootObject->TryGetObjectField(
+        TEXT("state"),
+        StateObject)
+        || !StateObject
+        || !StateObject->IsValid())
+    {
+        return false;
+    }
+
+    const TSharedPtr<FJsonObject>& State = *StateObject;
+
+    // ============================================================
+    // Parse OpenBVE camera state
+    // ============================================================
+
+    CameraStateValid = false;
+
+    const TSharedPtr<FJsonObject>* CameraObject = nullptr;
+
+    if (State->TryGetObjectField(
+        TEXT("camera"),
+        CameraObject)
+        && CameraObject
+        && CameraObject->IsValid())
+    {
+        const TSharedPtr<FJsonObject>& Camera = *CameraObject;
+
+        Camera->TryGetNumberField(TEXT("x"), CameraState.X);
+        Camera->TryGetNumberField(TEXT("y"), CameraState.Y);
+        Camera->TryGetNumberField(TEXT("z"), CameraState.Z);
+
+        Camera->TryGetNumberField(TEXT("directionX"), CameraState.DirectionX);
+        Camera->TryGetNumberField(TEXT("directionY"), CameraState.DirectionY);
+        Camera->TryGetNumberField(TEXT("directionZ"), CameraState.DirectionZ);
+
+        Camera->TryGetNumberField(TEXT("upX"), CameraState.UpX);
+        Camera->TryGetNumberField(TEXT("upY"), CameraState.UpY);
+        Camera->TryGetNumberField(TEXT("upZ"), CameraState.UpZ);
+
+        Camera->TryGetNumberField(TEXT("sideX"), CameraState.SideX);
+        Camera->TryGetNumberField(TEXT("sideY"), CameraState.SideY);
+        Camera->TryGetNumberField(TEXT("sideZ"), CameraState.SideZ);
+
+        Camera->TryGetNumberField(
+            TEXT("verticalViewingAngle"),
+            CameraState.VerticalViewingAngle);
+
+        Camera->TryGetNumberField(
+            TEXT("horizontalViewingAngle"),
+            CameraState.HorizontalViewingAngle);
+
+        Camera->TryGetBoolField(
+            TEXT("isInterior"),
+            CameraState.bIsInterior);
+
+        CameraStateValid = true;
+    }
+    else
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE Camera] Camera data missing."));
+
+    }
+
+    // ============================================================
+    // Continue parsing existing simulation state
+    // ============================================================
+
+    State->TryGetBoolField(
+        TEXT("SimulationLoaded"),
+        SimulationLoaded
+    );
+
+    double NumberValue = 0.0;
+
+    if (State->TryGetNumberField(
+        TEXT("SpeedMetersPerSecond"),
+        NumberValue))
+    {
+        SpeedMetersPerSecond = static_cast<float>(NumberValue);
+    }
+
+    if (State->TryGetNumberField(
+        TEXT("TrackPositionMeters"),
+        NumberValue))
+    {
+        TrackPositionMeters = static_cast<float>(NumberValue);
+    }
+    State->TryGetNumberField(TEXT("TrackIndex"), TrackIndex);
+
+    State->TryGetNumberField(TEXT("WorldX"), WorldX);
+    State->TryGetNumberField(TEXT("WorldY"), WorldY);
+    State->TryGetNumberField(TEXT("WorldZ"), WorldZ);
+
+    State->TryGetNumberField(TEXT("DirectionX"), DirectionX);
+    State->TryGetNumberField(TEXT("DirectionY"), DirectionY);
+    State->TryGetNumberField(TEXT("DirectionZ"), DirectionZ);
+    
+    State->TryGetNumberField(TEXT("UpX"), UpX);
+    State->TryGetNumberField(TEXT("UpY"), UpY);
+    State->TryGetNumberField(TEXT("UpZ"), UpZ);
+
+    UE_LOG(LogTemp, Log,
+        TEXT("[OpenBVE IPC] World Position: X=%.3f Y=%.3f Z=%.3f | Track=%d"),
+        WorldX, WorldY, WorldZ, TrackIndex);
+
+    UE_LOG(LogTemp, Log,
+        TEXT("[OpenBVE IPC] Direction: X=%.3f Y=%.3f Z=%.3f"),
+        DirectionX, DirectionY, DirectionZ);
+
+    if (State->TryGetNumberField(
+        TEXT("PowerNotch"),
+        NumberValue))
+    {
+        PowerNotch = static_cast<int32>(NumberValue);
+    }
+
+    if (State->TryGetNumberField(
+        TEXT("BrakeNotch"),
+        NumberValue))
+    {
+        BrakeNotch = static_cast<int32>(NumberValue);
+    }
+
+    if (State->TryGetNumberField(
+        TEXT("Reverser"),
+        NumberValue))
+    {
+        Reverser = static_cast<int32>(NumberValue);
+    }
+
+    if (State->TryGetNumberField(
+        TEXT("Sequence"),
+        NumberValue))
+    {
+        Sequence = static_cast<int32>(NumberValue);
+    }
+
+
+
+    State->TryGetStringField(
+        TEXT("Status"),
+        SimulationStatus
+    );
+
+    // Parse individual car states
+    Cars.Reset();
+
+    const TArray<TSharedPtr<FJsonValue>>* CarArray = nullptr;
+
+    if (State->TryGetArrayField(TEXT("Cars"), CarArray) && CarArray)
+    {
+        for (const TSharedPtr<FJsonValue>& CarValue : *CarArray)
+        {
+            if (!CarValue.IsValid())
+            {
+                continue;
+            }
+
+            TSharedPtr<FJsonObject> CarObject = CarValue->AsObject();
+
+            if (!CarObject.IsValid())
+            {
+                continue;
+            }
+
+            FOpenBVECarState CarState;
+            double Value = 0.0;
+
+            if (CarObject->TryGetNumberField(TEXT("Index"), Value))
+                CarState.Index = static_cast<int32>(Value);
+
+            CarObject->TryGetNumberField(TEXT("TrackPosition"), CarState.TrackPosition);
+
+            CarObject->TryGetNumberField(TEXT("WorldX"), CarState.WorldX);
+            CarObject->TryGetNumberField(TEXT("WorldY"), CarState.WorldY);
+            CarObject->TryGetNumberField(TEXT("WorldZ"), CarState.WorldZ);
+
+            CarObject->TryGetNumberField(TEXT("DirectionX"), CarState.DirectionX);
+            CarObject->TryGetNumberField(TEXT("DirectionY"), CarState.DirectionY);
+            CarObject->TryGetNumberField(TEXT("DirectionZ"), CarState.DirectionZ);
+
+            CarObject->TryGetNumberField(TEXT("UpX"), CarState.UpX);
+            CarObject->TryGetNumberField(TEXT("UpY"), CarState.UpY);
+            CarObject->TryGetNumberField(TEXT("UpZ"), CarState.UpZ);
+
+            CarObject->TryGetNumberField(TEXT("SideX"), CarState.SideX);
+            CarObject->TryGetNumberField(TEXT("SideY"), CarState.SideY);
+            CarObject->TryGetNumberField(TEXT("SideZ"), CarState.SideZ);
+
+            Cars.Add(CarState);
+        }
+    }
+
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[OpenBVE] Parsed %d car states"),
+        Cars.Num()
+    );
+
+    return true;
+}
