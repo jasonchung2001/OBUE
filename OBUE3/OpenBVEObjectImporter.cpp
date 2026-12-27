@@ -2110,6 +2110,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                                 MID->SetTextureParameterValue(
                                     NightTextureParameterName,
                                     DayTexture->Get());
+                                UE_LOG(
+                                    LogTemp,
+                                    Display,
+                                    TEXT("[OpenBVE Materials] Applied daytime texture %s as nighttime fallback immediately."),
+                                    *DaytimeTextureId);
                             }
                             else
                             {
@@ -2239,6 +2244,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                                         ComponentMID->SetTextureParameterValue(
                                             NightTextureParameterName,
                                             DayTexture->Get());
+                                        UE_LOG(
+                                            LogTemp,
+                                            Display,
+                                            TEXT("[OpenBVE Materials] Applied daytime texture %s as nighttime fallback immediately."),
+                                            *DaytimeTextureId);
                                     }
                                     else
                                     {
@@ -3061,38 +3071,38 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         TArray<UMaterialInstanceDynamic*>* Materials =
             PendingTextureMaterials.Find(TextureId);
 
-        if (!Materials)
+        if (Materials)
         {
-            return;
-        }
-
-        for (UMaterialInstanceDynamic* MID : *Materials)
-        {
-            if (IsValid(MID))
+            for (UMaterialInstanceDynamic* MID : *Materials)
             {
-                MID->SetTextureParameterValue(
-                    TextureParameterName,
-                    Texture);
+                if (IsValid(MID))
+                {
+                    MID->SetTextureParameterValue(
+                        TextureParameterName,
+                        Texture);
+                }
             }
+
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE Materials] Applied texture %s to %d materials."),
+                *TextureId,
+                Materials->Num()
+            );
+
+            PendingTextureMaterials.Remove(TextureId);
         }
 
-        UE_LOG(
-            LogTemp,
-            Display,
-            TEXT("[OpenBVE Materials] Applied texture %s to %d materials."),
-            *TextureId,
-            Materials->Num()
-        );
-
-        PendingTextureMaterials.Remove(TextureId);
-
-        // Materials without a nighttime texture use their daytime texture
-        // for both blend inputs, so changing the night blend cannot turn them white.
+        // Process the fallback queue independently: a material may be waiting
+        // for the nighttime fallback even if it is not in the daytime queue.
         TArray<UMaterialInstanceDynamic*>* NightFallbackMaterials =
             PendingNightTextureFallbackMaterials.Find(TextureId);
 
         if (NightFallbackMaterials)
         {
+            int32 AppliedFallbackCount = 0;
+
             for (UMaterialInstanceDynamic* MID : *NightFallbackMaterials)
             {
                 if (IsValid(MID))
@@ -3100,6 +3110,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     MID->SetTextureParameterValue(
                         NightTextureParameterName,
                         Texture);
+                    ++AppliedFallbackCount;
                 }
             }
 
@@ -3108,7 +3119,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 Display,
                 TEXT("[OpenBVE Materials] Applied daytime fallback as nighttime texture %s to %d materials."),
                 *TextureId,
-                NightFallbackMaterials->Num());
+                AppliedFallbackCount);
 
             PendingNightTextureFallbackMaterials.Remove(TextureId);
         }
