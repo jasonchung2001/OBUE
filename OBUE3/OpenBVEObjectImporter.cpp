@@ -558,9 +558,11 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
 
                 UE_LOG(
                     LogTemp,
-                    Display,
-                    TEXT("[OpenBVE Objects] Started train snapshot revision %d."),
-                    ActiveSnapshotRevision);
+                    Warning,
+                    TEXT("[OpenBVE Train Snapshot Activated] Revision=%d | JSONValid=%s | JSONLength=%d"),
+                    ActiveSnapshotRevision,
+                    ActiveSnapshotJson.IsValid() ? TEXT("true") : TEXT("false"),
+                    ActiveSnapshotJson.IsValid() ? ActiveSnapshotJson->Len() : 0);
             }
         }
 
@@ -705,6 +707,17 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
     bool bTrainSnapshot,
     int32 SnapshotRevision)
 {
+    if (bTrainSnapshot)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[OpenBVE Train Snapshot Import] Entered | JSONValid=%s | JSONLength=%d | Revision=%d"),
+            SnapshotJson.IsValid() ? TEXT("true") : TEXT("false"),
+            SnapshotJson.IsValid() ? SnapshotJson->Len() : 0,
+            SnapshotRevision);
+    }
+
     auto& TargetComponents = bTrainSnapshot
         ? ImportedTrainComponents
         : ImportedComponents;
