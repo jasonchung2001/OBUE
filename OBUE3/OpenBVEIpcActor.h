@@ -209,6 +209,7 @@ public:
         bool bIncludePixels = false);
 
     bool DequeueTextureResponse(FString& OutResponse);
+    bool DequeueTextureRequestDispatched(FString& OutTextureId);
 
 protected:
 
