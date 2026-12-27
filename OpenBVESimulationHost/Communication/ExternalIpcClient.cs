@@ -284,12 +284,12 @@ namespace OpenBVEMigration.Communication
                     pipe.Connect(timeoutMilliseconds);
 
                     reader = new StreamReader(
-                        pipe, Encoding.UTF8, false, 1024, true);
+                        pipe, Encoding.UTF8, false, 64 * 1024, true);
 
                     writer = new StreamWriter(
-                        pipe, new UTF8Encoding(false), 1024, true);
+                        pipe, new UTF8Encoding(false), 64 * 1024, true);
 
-                    writer.AutoFlush = true;
+                    writer.AutoFlush = false;
                 }
                 catch
                 {
@@ -520,65 +520,42 @@ namespace OpenBVEMigration.Communication
                     "[IPC DEBUG] Request sent. Waiting for OpenBVE response...");
 
                 string responseJson = reader.ReadLine();
-                Console.WriteLine(
-    "[IPC DEBUG] Response length: " +
-    (responseJson == null ? -1 : responseJson.Length));
-                Console.WriteLine(
-                    "[IPC DEBUG] ReadLine returned: " +
-                    (responseJson == null ? "NULL" : "RESPONSE RECEIVED"));
-                Console.WriteLine(
-    "[IPC DEBUG] Response preview: " +
-    responseJson.Substring(
-        0, Math.Min(1000, responseJson.Length)));
-
-                Console.WriteLine(
-                    "[IPC DEBUG] About to deserialize response.");
-
-                IpcResponse testResponse = Deserialize<IpcResponse>(responseJson);
-
-                Console.WriteLine("[IPC DEBUG] Deserialization completed.");
-                Console.WriteLine("[IPC DEBUG] Type: " + testResponse.Type);
-                Console.WriteLine("[IPC DEBUG] Status: " + testResponse.Status);
-                Console.WriteLine(
-                    "[IPC DEBUG] StaticObjects: " +
-                    (testResponse.StaticObjects == null ? "NULL" : "NOT NULL"));
                 if (responseJson == null)
                 {
                     DisconnectInternal();
-
                     throw new IOException(
                         "OpenBVE disconnected unexpectedly.");
                 }
 
-                
+                Console.WriteLine(
+                    "[IPC DEBUG] Response length: " + responseJson.Length);
+                Console.WriteLine(
+                    "[IPC DEBUG] Response preview: " +
+                    responseJson.Substring(0, Math.Min(1000, responseJson.Length)));
+                Console.WriteLine(
+                    "[IPC DEBUG] About to deserialize response.");
+
                 try
                 {
                     IpcResponse response =
                         Deserialize<IpcResponse>(responseJson);
 
-                    Console.WriteLine("[IPC DEBUG] Static lightingAmount: " +
-    (response.StaticObjects == null
-        ? "N/A"
-        : response.StaticObjects.LightingAmount.ToString("F3")));
-
-                    Console.WriteLine("[IPC DEBUG] Train lightingAmount: " +
+                    Console.WriteLine("[IPC DEBUG] Deserialization successful.");
+                    Console.WriteLine("[IPC DEBUG] Type: " + response.Type);
+                    Console.WriteLine("[IPC DEBUG] Status: " + response.Status);
+                    Console.WriteLine(
+                        "[IPC DEBUG] StaticObjects: " +
+                        (response.StaticObjects == null ? "NULL" : "NOT NULL"));
+                    Console.WriteLine(
+                        "[IPC DEBUG] Static lightingAmount: " +
+                        (response.StaticObjects == null
+                            ? "N/A"
+                            : response.StaticObjects.LightingAmount.ToString("F3")));
+                    Console.WriteLine(
+                        "[IPC DEBUG] Train lightingAmount: " +
                         (response.TrainObjects == null
                             ? "N/A"
                             : response.TrainObjects.LightingAmount.ToString("F3")));
-                    Console.WriteLine(
-                        "[IPC DEBUG] Deserialization successful.");
-
-                    Console.WriteLine(
-                        "[IPC DEBUG] Type: " + response.Type);
-
-                    Console.WriteLine(
-                        "[IPC DEBUG] Status: " + response.Status);
-
-                    Console.WriteLine(
-                        "[IPC DEBUG] StaticObjects: " +
-                        (response.StaticObjects == null
-                            ? "NULL"
-                            : "NOT NULL"));
 
                     return response;
                 }
@@ -586,7 +563,6 @@ namespace OpenBVEMigration.Communication
                 {
                     Console.WriteLine(
                         "[IPC DEBUG] Deserialization failed: " + ex);
-
                     throw;
                 }
             }
