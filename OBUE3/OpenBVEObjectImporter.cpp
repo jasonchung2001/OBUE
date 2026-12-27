@@ -1029,33 +1029,10 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             );
         }
 
-        // Continue preloading textures for all cached mesh definitions.
-        // These requests are lower priority than the current snapshot's
-        // textures and no longer block its import.
-        for (const TPair<int32, TSharedPtr<FJsonObject>>& MeshPair : MeshesById)
-        {
-            TSet<FString> MeshTextureIds;
-            CollectMeshTextureIds(MeshPair.Value, MeshTextureIds);
-
-            for (const FString& TextureId : MeshTextureIds)
-            {
-                if (DecodedTextures.Contains(TextureId) ||
-                    RequestedTextureIds.Contains(TextureId))
-                {
-                    continue;
-                }
-
-                RequestedTextureIds.Add(TextureId);
-                IpcActor->RequestTexture(TextureId);
-
-                UE_LOG(
-                    LogTemp,
-                    Display,
-                    TEXT("[OpenBVE Textures] Preloading texture: %s"),
-                    *TextureId
-                );
-            }
-        }
+        // Do not preload textures from unrelated cached mesh definitions.
+        // The importer waits for every texture referenced by this snapshot before
+        // marking it complete, so the next snapshot cannot begin while this
+        // snapshot's texture imports are still in flight.
     }
 
     // Wait only for textures referenced by this snapshot. Textures belonging
