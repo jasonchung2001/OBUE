@@ -323,6 +323,22 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
 
     if (IsValid(IpcActor))
     {
+        // The IPC worker publishes a dispatch notification when it removes
+        // a texture request from its queue and is about to send it. Only now
+        // does the importer begin the response timeout.
+        FString DispatchedTextureId;
+        int32 DispatchedTextureRequests = 0;
+        constexpr int32 MaxDispatchedTextureNotificationsPerFrame = 64;
+        while (DispatchedTextureRequests < MaxDispatchedTextureNotificationsPerFrame &&
+            IpcActor->DequeueTextureRequestDispatched(DispatchedTextureId))
+        {
+            QueuedTextureRequestIds.Remove(DispatchedTextureId);
+            TextureRequestLastSentSeconds.Add(
+                DispatchedTextureId,
+                FPlatformTime::Seconds());
+            ++DispatchedTextureRequests;
+        }
+
         FString TextureResponse;
 
         // Bound response ingestion as well as decode dispatch. This prevents a
