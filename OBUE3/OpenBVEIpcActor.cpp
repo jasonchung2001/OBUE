@@ -11,6 +11,17 @@
 #include <cstring>
 #include <atomic>
 
+static uint32 CalculateOpenBVEIpcHash(const FString& Value)
+{
+    FTCHARToUTF8 Utf8(*Value);
+    uint32 Hash = 2166136261u;
+    for (int32 Index = 0; Index < Utf8.Length(); ++Index)
+    {
+        Hash = (Hash ^ static_cast<uint8>(Utf8.Get()[Index])) * 16777619u;
+    }
+    return Hash;
+}
+
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <Windows.h>
@@ -56,6 +67,8 @@ public:
                     const double StaticSnapshotRequestMs =
                         (FPlatformTime::Seconds() - StaticSnapshotRequestStartSeconds) * 1000.0;
                     const int32 StaticSnapshotCharacters = StaticSnapshotResponse.Len();
+                    FTCHARToUTF8 StaticSnapshotUtf8(*StaticSnapshotResponse);
+                    UE_LOG(LogTemp, Display, TEXT("[OpenBVE IPC SNAPSHOT RX] SCENERY | UTF8Bytes=%d | Hash=%08X"), StaticSnapshotUtf8.Length(), CalculateOpenBVEIpcHash(StaticSnapshotResponse));
                     TSharedPtr<FString, ESPMode::ThreadSafe> StaticSnapshotData =
                         MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(StaticSnapshotResponse));
                     StaticObjectSnapshotQueue.Enqueue(StaticSnapshotData);
@@ -190,6 +203,8 @@ public:
                         120.0))
                     {
                         const int32 TrainSnapshotCharacters = TrainSnapshotResponse.Len();
+                        FTCHARToUTF8 TrainSnapshotUtf8(*TrainSnapshotResponse);
+                        UE_LOG(LogTemp, Display, TEXT("[OpenBVE IPC SNAPSHOT RX] TRAIN | UTF8Bytes=%d | Hash=%08X"), TrainSnapshotUtf8.Length(), CalculateOpenBVEIpcHash(TrainSnapshotResponse));
                         TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
                             MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
                         TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
