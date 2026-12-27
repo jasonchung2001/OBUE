@@ -59,16 +59,7 @@ public:
     TObjectPtr<UMaterialInterface> AdditiveMaterialTemplate = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
-    TObjectPtr<UMaterialInterface> UnlitMaterialTemplate = nullptr;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
-    TObjectPtr<UMaterialInterface> MaskedUnlitMaterialTemplate = nullptr;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
     TObjectPtr<UMaterialInterface> TranslucentMaterialTemplate = nullptr;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
-    TObjectPtr<UMaterialInterface> TranslucentUnlitMaterialTemplate = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
     TObjectPtr<UMaterialInterface> MaskedDitherMaterialTemplate = nullptr;
@@ -90,13 +81,14 @@ private:
     bool bSnapshotProcessingActive = false;
     bool bActiveSnapshotIsTrain = false;
     int32 ActiveSnapshotRevision = INDEX_NONE;
-    FString ActiveSnapshotJson;
+    TSharedPtr<FString, ESPMode::ThreadSafe> ActiveSnapshotJson;
 
     // Snapshot JSON is deserialized on a worker thread. Only the game-thread
     // completion callback updates the parsed-root caches below.
     bool bSnapshotJsonParseInProgress = false;
     bool bPendingJsonParseIsTrain = false;
     int32 PendingJsonParseRevision = INDEX_NONE;
+    int32 CachedSnapshotJsonLength = 0;
 
     // Cached parsed snapshots, retained while textures are loading.
     TSharedPtr<FJsonObject> CachedSceneryRoot;
@@ -117,7 +109,7 @@ private:
     void ImportTrainSnapshot();
 
     void ImportSnapshotFromJson(
-        const FString& SnapshotJson,
+        TSharedPtr<FString, ESPMode::ThreadSafe>& SnapshotJson,
         bool bTrainSnapshot,
         int32 SnapshotRevision);
 
@@ -150,17 +142,13 @@ private:
     TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> CompletedTextureDecodeQueue;
     TSet<FString> PendingTextureDecodeIds;
     int32 ActiveTextureDecodeJobs = 0;
-
     TSharedPtr<FThreadSafeCounter, ESPMode::ThreadSafe> CompletedTextureResultsPending;
 
     // Rolling texture pipeline telemetry (game-thread owned).
     double LastTexturePipelineTelemetryTime = 0.0;
     int64 TextureDecodeCompletionsTotal = 0;
     int64 TexturesCreatedTotal = 0;
-    int64 TextureBytesCreatedTotal = 0;
-    double TextureDecodeMsTotal = 0.0;
     double TextureDecodeMsMax = 0.0;
-    double TextureCreateMsTotal = 0.0;
     double TextureCreateMsMax = 0.0;
     int32 TextureDecodeCompletionsSinceTelemetry = 0;
     int32 TexturesCreatedSinceTelemetry = 0;
@@ -204,7 +192,6 @@ private:
     FVector ConvertOpenBVENormal(const FVector& Value) const;
     TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingTextureMaterials;
     TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingNightTextureMaterials;
-    TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingNightTextureFallbackMaterials;
 
     void ApplyTextureToPendingMaterials(
         const FString& TextureId,

@@ -109,16 +109,23 @@ public:
         // Request the static-object snapshot once after connecting.
         // The snapshot can be much larger than ordinary train-state responses.
         FString StaticSnapshotResponse;
+        const double StaticSnapshotRequestStartSeconds = FPlatformTime::Seconds();
         if (SendRequest(
             "{\"type\":\"getStaticObjectSnapshot\"}\n",
             StaticSnapshotResponse))
         {
-            StaticObjectSnapshotQueue.Enqueue(StaticSnapshotResponse);
+            const double StaticSnapshotRequestMs =
+                (FPlatformTime::Seconds() - StaticSnapshotRequestStartSeconds) * 1000.0;
+            const int32 StaticSnapshotCharacters = StaticSnapshotResponse.Len();
+            TSharedPtr<FString, ESPMode::ThreadSafe> StaticSnapshotData =
+                MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(StaticSnapshotResponse));
+            StaticObjectSnapshotQueue.Enqueue(StaticSnapshotData);
             UE_LOG(
                 LogTemp,
                 Display,
-                TEXT("[OpenBVE IPC] Static-object snapshot received (%d characters)."),
-                StaticSnapshotResponse.Len()
+                TEXT("[OpenBVE IPC PERF] Static snapshot transfer: %.1f ms | %d characters"),
+                StaticSnapshotRequestMs,
+                StaticSnapshotCharacters
             );
         }
         else
@@ -258,13 +265,16 @@ public:
                     "{\"type\":\"getTrainObjectSnapshot\"}\n",
                     TrainSnapshotResponse))
                 {
-                    TrainObjectSnapshotQueue.Enqueue(TrainSnapshotResponse);
+                    const int32 TrainSnapshotCharacters = TrainSnapshotResponse.Len();
+                    TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
+                        MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
+                    TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
 
                     UE_LOG(
                         LogTemp,
                         Display,
                         TEXT("[OpenBVE IPC] Train-object snapshot received (%d characters)."),
-                        TrainSnapshotResponse.Len()
+                        TrainSnapshotCharacters
                     );
                 }
                 else
@@ -377,12 +387,12 @@ public:
         return ResponseQueue.Dequeue(OutResponse);
     }
 
-    bool DequeueStaticObjectSnapshot(FString& OutResponse)
+    bool DequeueStaticObjectSnapshot(TSharedPtr<FString, ESPMode::ThreadSafe>& OutResponse)
     {
         return StaticObjectSnapshotQueue.Dequeue(OutResponse);
     }
 
-    bool DequeueTrainObjectSnapshot(FString& OutResponse)
+    bool DequeueTrainObjectSnapshot(TSharedPtr<FString, ESPMode::ThreadSafe>& OutResponse)
     {
         return TrainObjectSnapshotQueue.Dequeue(OutResponse);
     }
@@ -399,8 +409,8 @@ private:
 
     TQueue<FString, EQueueMode::Mpsc> ResponseQueue;
 
-    TQueue<FString, EQueueMode::Mpsc> StaticObjectSnapshotQueue;
-    TQueue<FString, EQueueMode::Mpsc> TrainObjectSnapshotQueue;
+    TQueue<TSharedPtr<FString, ESPMode::ThreadSafe>, EQueueMode::Mpsc> StaticObjectSnapshotQueue;
+    TQueue<TSharedPtr<FString, ESPMode::ThreadSafe>, EQueueMode::Mpsc> TrainObjectSnapshotQueue;
 
     TQueue<FString, EQueueMode::Mpsc> TextureRequestQueue;
     std::atomic<int32> TextureRequestsQueuedCount{ 0 };
@@ -633,20 +643,42 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
         ParseStateResponse(Response);
     }
 
-    FString SnapshotResponse;
+    const double SnapshotHandoffStartSeconds = FPlatformTime::Seconds();
+    int32 SnapshotHandoffs = 0;
+    int32 SnapshotCharactersHandedOff = 0;
+
+    TSharedPtr<FString, ESPMode::ThreadSafe> SnapshotResponse;
     while (Worker->DequeueStaticObjectSnapshot(SnapshotResponse))
     {
-        StaticObjectSnapshotJson = SnapshotResponse;
-        StaticObjectSnapshotReceived = true;
+        SnapshotCharactersHandedOff += SnapshotResponse.IsValid() ? SnapshotResponse->Len() : 0;
+        StaticObjectSnapshotJson = MoveTemp(SnapshotResponse);
+        StaticObjectSnapshotReceived = StaticObjectSnapshotJson.IsValid();
         ++StaticObjectSnapshotRevision;
+        ++SnapshotHandoffs;
     }
-    FString TrainSnapshotResponse;
 
+    TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotResponse;
     while (Worker->DequeueTrainObjectSnapshot(TrainSnapshotResponse))
     {
-        TrainObjectSnapshotJson = TrainSnapshotResponse;
-        TrainObjectSnapshotReceived = true;
+        SnapshotCharactersHandedOff += TrainSnapshotResponse.IsValid() ? TrainSnapshotResponse->Len() : 0;
+        TrainObjectSnapshotJson = MoveTemp(TrainSnapshotResponse);
+        TrainObjectSnapshotReceived = TrainObjectSnapshotJson.IsValid();
         ++TrainObjectSnapshotRevision;
+        ++SnapshotHandoffs;
+    }
+
+    const double SnapshotHandoffMs =
+        (FPlatformTime::Seconds() - SnapshotHandoffStartSeconds) * 1000.0;
+    if (SnapshotHandoffs > 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE IPC PERF] Game-thread snapshot handoff: %.3f ms | Snapshots: %d | Characters: %d"),
+            SnapshotHandoffMs,
+            SnapshotHandoffs,
+            SnapshotCharactersHandedOff
+        );
     }
 }
 
