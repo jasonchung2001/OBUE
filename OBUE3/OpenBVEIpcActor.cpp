@@ -265,6 +265,7 @@ public:
                     "{\"type\":\"getTrainObjectSnapshot\"}\n",
                     TrainSnapshotResponse))
                 {
+                    const int32 TrainSnapshotCharacters = TrainSnapshotResponse.Len();
                     TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
                         MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
                     TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
@@ -273,7 +274,7 @@ public:
                         LogTemp,
                         Display,
                         TEXT("[OpenBVE IPC] Train-object snapshot received (%d characters)."),
-                        TrainSnapshotResponse.Len()
+                        TrainSnapshotCharacters
                     );
                 }
                 else
