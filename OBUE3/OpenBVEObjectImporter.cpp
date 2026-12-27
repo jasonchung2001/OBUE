@@ -677,6 +677,15 @@ void AOpenBVEObjectImporter::ImportSnapshot()
 
 void AOpenBVEObjectImporter::ImportTrainSnapshot()
 {
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("[OpenBVE Train Snapshot Import] Called | IPCValid=%s | JSONValid=%s | JSONLength=%d | Revision=%d"),
+        IsValid(IpcActor) ? TEXT("true") : TEXT("false"),
+        (IsValid(IpcActor) && IpcActor->TrainObjectSnapshotJson.IsValid()) ? TEXT("true") : TEXT("false"),
+        (IsValid(IpcActor) && IpcActor->TrainObjectSnapshotJson.IsValid()) ? IpcActor->TrainObjectSnapshotJson->Len() : 0,
+        IsValid(IpcActor) ? IpcActor->TrainObjectSnapshotRevision : INDEX_NONE);
+
     if (!IsValid(IpcActor) || !IpcActor->TrainObjectSnapshotJson.IsValid() || IpcActor->TrainObjectSnapshotJson->IsEmpty())
     {
         UE_LOG(LogTemp, Warning,
@@ -887,43 +896,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         UE_LOG(LogTemp, Error,
             TEXT("[OpenBVE Objects] Snapshot is missing meshDefinitions/meshes or instances."));
         return;
-    }
-
-    // While waiting for this revision's textures, avoid rebuilding mesh maps,
-    // rescanning instances, and repeating diagnostic traversals every frame.
-    if (bPreparedTextureWaitCacheValid &&
-        bPreparedTextureWaitIsTrain == bTrainSnapshot &&
-        PreparedTextureWaitRevision == CurrentRevision)
-    {
-        int32 MissingCachedTextureCount = 0;
-        for (const FString& TextureId : PreparedRequiredTextureIds)
-        {
-            if (!DecodedTextures.Contains(TextureId))
-            {
-                ++MissingCachedTextureCount;
-            }
-        }
-
-        if (MissingCachedTextureCount > 0)
-        {
-            UE_LOG(
-                LogTemp,
-                Display,
-                TEXT("[OpenBVE Textures] Waiting for %d cached current-snapshot textures."),
-                MissingCachedTextureCount);
-            return;
-        }
-
-        // All required textures are ready. Fall through to the normal import path.
-        bPreparedTextureWaitCacheValid = false;
-        PreparedRequiredTextureIds.Reset();
-    }
-    else if (bPreparedTextureWaitCacheValid)
-    {
-        // A different snapshot revision became active before the previous
-        // wait completed. Discard the old revision's required-texture set.
-        bPreparedTextureWaitCacheValid = false;
-        PreparedRequiredTextureIds.Reset();
     }
 
     UE_LOG(
@@ -1212,6 +1184,43 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     CreatedTextures.Contains(DaytimeTextureId) ? TEXT("true") : TEXT("false"));
             }
         }
+    }
+
+    // While waiting for this revision's textures, avoid rebuilding mesh maps,
+    // rescanning instances, and repeating diagnostic traversals every frame.
+    if (bPreparedTextureWaitCacheValid &&
+        bPreparedTextureWaitIsTrain == bTrainSnapshot &&
+        PreparedTextureWaitRevision == CurrentRevision)
+    {
+        int32 MissingCachedTextureCount = 0;
+        for (const FString& TextureId : PreparedRequiredTextureIds)
+        {
+            if (!DecodedTextures.Contains(TextureId))
+            {
+                ++MissingCachedTextureCount;
+            }
+        }
+
+        if (MissingCachedTextureCount > 0)
+        {
+            UE_LOG(
+                LogTemp,
+                Display,
+                TEXT("[OpenBVE Textures] Waiting for %d cached current-snapshot textures."),
+                MissingCachedTextureCount);
+            return;
+        }
+
+        // All required textures are ready. Fall through to the normal import path.
+        bPreparedTextureWaitCacheValid = false;
+        PreparedRequiredTextureIds.Reset();
+    }
+    else if (bPreparedTextureWaitCacheValid)
+    {
+        // A different snapshot revision became active before the previous
+        // wait completed. Discard the old revision's required-texture set.
+        bPreparedTextureWaitCacheValid = false;
+        PreparedRequiredTextureIds.Reset();
     }
 
     if (IsValid(IpcActor))
