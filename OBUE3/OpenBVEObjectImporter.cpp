@@ -329,9 +329,16 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
             }
 
             --ActiveTextureDecodeJobs;
+            CompletedTextureResultsPending.Decrement();
             const FString& TextureId = Completed->Key;
             FOpenBVETexturePixels& Prepared = Completed->Value;
             PendingTextureDecodeIds.Remove(TextureId);
+
+            ++TextureDecodeCompletionsTotal;
+            ++TextureDecodeCompletionsSinceTelemetry;
+            TextureDecodeMsTotal += Prepared.DecodeMs;
+            TextureDecodeMsSinceTelemetry += Prepared.DecodeMs;
+            TextureDecodeMsMax = FMath::Max(TextureDecodeMsMax, Prepared.DecodeMs);
 
             if (Prepared.bNeedsFallback)
             {
@@ -373,7 +380,24 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
             DecodedTextures.Add(TextureId, MoveTemp(Prepared));
             if (const FOpenBVETexturePixels* StoredPixels = DecodedTextures.Find(TextureId))
             {
-                CreateTextureFromPixels(TextureId, *StoredPixels);
+                const bool bTextureAlreadyCreated = CreatedTextures.Contains(TextureId);
+                const double TextureCreateStartSeconds = FPlatformTime::Seconds();
+                UTexture2D* CreatedTexture =
+                    CreateTextureFromPixels(TextureId, *StoredPixels);
+                const double TextureCreateMs =
+                    (FPlatformTime::Seconds() - TextureCreateStartSeconds) * 1000.0;
+
+                if (IsValid(CreatedTexture) && !bTextureAlreadyCreated)
+                {
+                    ++TexturesCreatedTotal;
+                    ++TexturesCreatedSinceTelemetry;
+                    const int64 TextureBytes = StoredPixels->RGBA.Num();
+                    TextureBytesCreatedTotal += TextureBytes;
+                    TextureBytesCreatedSinceTelemetry += TextureBytes;
+                    TextureCreateMsTotal += TextureCreateMs;
+                    TextureCreateMsSinceTelemetry += TextureCreateMs;
+                    TextureCreateMsMax = FMath::Max(TextureCreateMsMax, TextureCreateMs);
+                }
             }
 
             ++TextureUploadsProcessed;
@@ -382,6 +406,77 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
 
     const double TextureProcessingMs =
         (FPlatformTime::Seconds() - TextureProcessingStartSeconds) * 1000.0;
+
+    // Report pipeline throughput and distinguish CPU decode backlog from
+    // decoded textures that have not yet become Unreal UTexture2D resources.
+    const double TextureTelemetryNow = FPlatformTime::Seconds();
+    if (LastTexturePipelineTelemetryTime <= 0.0)
+    {
+        LastTexturePipelineTelemetryTime = TextureTelemetryNow;
+    }
+    else if (TextureTelemetryNow - LastTexturePipelineTelemetryTime >= 2.0)
+    {
+        const double IntervalSeconds =
+            TextureTelemetryNow - LastTexturePipelineTelemetryTime;
+        int32 SnapshotTexturesMissingDecode = 0;
+        int32 SnapshotTexturesAwaitingCreate = 0;
+
+        if (bPreparedTextureWaitCacheValid)
+        {
+            for (const FString& RequiredTextureId : PreparedRequiredTextureIds)
+            {
+                if (!DecodedTextures.Contains(RequiredTextureId))
+                {
+                    ++SnapshotTexturesMissingDecode;
+                }
+                else if (!CreatedTextures.Contains(RequiredTextureId))
+                {
+                    ++SnapshotTexturesAwaitingCreate;
+                }
+            }
+        }
+
+        const double DecodeAverageMs =
+            TextureDecodeCompletionsSinceTelemetry > 0
+            ? TextureDecodeMsSinceTelemetry / TextureDecodeCompletionsSinceTelemetry
+            : 0.0;
+        const double CreateAverageMs =
+            TexturesCreatedSinceTelemetry > 0
+            ? TextureCreateMsSinceTelemetry / TexturesCreatedSinceTelemetry
+            : 0.0;
+        const double CreatedPerSecond =
+            TexturesCreatedSinceTelemetry / IntervalSeconds;
+        const double MiBPerSecond =
+            (static_cast<double>(TextureBytesCreatedSinceTelemetry) /
+                (1024.0 * 1024.0)) / IntervalSeconds;
+
+        UE_LOG(
+            LogTemp,
+            Display,
+            TEXT("[OpenBVE PERF] TEXTURE PIPELINE | Decode active: %d | Decoded results waiting: %d | Pending decode IDs: %d | Decode completed total: %lld (+%d) | Decode avg/max: %.2f/%.2f ms | Unreal textures created: %lld (+%d, %.1f/s) | Upload data: %.2f MiB/s | Create avg/max: %.2f/%.2f ms | Snapshot missing decode: %d | Snapshot decoded awaiting create: %d"),
+            ActiveTextureDecodeJobs,
+            CompletedTextureResultsPending.GetValue(),
+            PendingTextureDecodeIds.Num(),
+            TextureDecodeCompletionsTotal,
+            TextureDecodeCompletionsSinceTelemetry,
+            DecodeAverageMs,
+            TextureDecodeMsMax,
+            TexturesCreatedTotal,
+            TexturesCreatedSinceTelemetry,
+            CreatedPerSecond,
+            MiBPerSecond,
+            CreateAverageMs,
+            TextureCreateMsMax,
+            SnapshotTexturesMissingDecode,
+            SnapshotTexturesAwaitingCreate);
+
+        LastTexturePipelineTelemetryTime = TextureTelemetryNow;
+        TextureDecodeCompletionsSinceTelemetry = 0;
+        TexturesCreatedSinceTelemetry = 0;
+        TextureBytesCreatedSinceTelemetry = 0;
+        TextureDecodeMsSinceTelemetry = 0.0;
+        TextureCreateMsSinceTelemetry = 0.0;
+    }
 
     if (TextureResponsesProcessed > 0 && TextureProcessingMs >= 1.0)
     {
@@ -2413,8 +2508,10 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
              ExpectedBytes,
              TextureMetadata = MoveTemp(TextureMetadata),
              ImageWrapperModule,
-             ResultQueue]() mutable
+             ResultQueue,
+             this]() mutable
             {
+                const double DecodeStartSeconds = FPlatformTime::Seconds();
                 FOpenBVETexturePixels Prepared = MoveTemp(TextureMetadata);
                 TArray<uint8> DecodedPixels;
                 bool bLoadedDirectly = false;
@@ -2486,10 +2583,14 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     Prepared.RGBA = MoveTemp(DecodedPixels);
                 }
 
+                Prepared.DecodeMs =
+                    (FPlatformTime::Seconds() - DecodeStartSeconds) * 1000.0;
+
                 TSharedPtr<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe> Result =
                     MakeShared<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe>(
                         TextureId,
                         MoveTemp(Prepared));
+                CompletedTextureResultsPending.Increment();
                 ResultQueue->Enqueue(Result);
             });
 
