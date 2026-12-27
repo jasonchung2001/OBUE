@@ -89,6 +89,25 @@ public:
                 const double StaticSnapshotRequestStartSeconds = FPlatformTime::Seconds();
                 if (SendRequest("{\"type\":\"getStaticObjectSnapshot\"}\n", StaticSnapshotResponse, 120.0))
                 {
+                    FString SessionPingResponse;
+                    if (SendRequest("{\"type\":\"ping\"}\n", SessionPingResponse, 10.0))
+                    {
+                        TSharedPtr<FJsonObject> SessionPingObject;
+                        const TSharedRef<TJsonReader<>> SessionPingReader =
+                            TJsonReaderFactory<>::Create(SessionPingResponse);
+                        double GenerationValue = 0.0;
+                        if (FJsonSerializer::Deserialize(SessionPingReader, SessionPingObject) &&
+                            SessionPingObject.IsValid() &&
+                            SessionPingObject->TryGetNumberField(TEXT("sessionGeneration"), GenerationValue))
+                        {
+                            LastSessionGeneration = static_cast<int64>(GenerationValue);
+                            if (SessionGeneration)
+                            {
+                                SessionGeneration->store(LastSessionGeneration, std::memory_order_release);
+                            }
+                        }
+                    }
+
                     const double StaticSnapshotRequestMs =
                         (FPlatformTime::Seconds() - StaticSnapshotRequestStartSeconds) * 1000.0;
                     const int32 StaticSnapshotCharacters = StaticSnapshotResponse.Len();
@@ -124,8 +143,44 @@ public:
 
             bool bReconnectRequested = false;
 
+            double LastSessionCheckTime = FPlatformTime::Seconds();
             while (!bStopRequested && !bReconnectRequested)
             {
+                const double SessionCheckNow = FPlatformTime::Seconds();
+                if (SessionCheckNow - LastSessionCheckTime >= 1.0)
+                {
+                    FString SessionPingResponse;
+                    if (!SendRequest("{\"type\":\"ping\"}\n", SessionPingResponse, 10.0))
+                    {
+                        bReconnectRequested = true;
+                        break;
+                    }
+
+                    TSharedPtr<FJsonObject> SessionPingObject;
+                    const TSharedRef<TJsonReader<>> SessionPingReader =
+                        TJsonReaderFactory<>::Create(SessionPingResponse);
+                    double GenerationValue = 0.0;
+                    if (FJsonSerializer::Deserialize(SessionPingReader, SessionPingObject) &&
+                        SessionPingObject.IsValid() &&
+                        SessionPingObject->TryGetNumberField(TEXT("sessionGeneration"), GenerationValue))
+                    {
+                        const int64 PingGeneration = static_cast<int64>(GenerationValue);
+                        if (SessionGeneration)
+                        {
+                            SessionGeneration->store(PingGeneration, std::memory_order_release);
+                        }
+                        if (PingGeneration != LastSessionGeneration)
+                        {
+                            UE_LOG(LogTemp, Warning,
+                                TEXT("[OpenBVE IPC] Host reports a new OpenBVE session (%lld -> %lld); reconnecting transport to refresh scenery."),
+                                LastSessionGeneration, PingGeneration);
+                            bReconnectRequested = true;
+                            break;
+                        }
+                    }
+                    LastSessionCheckTime = SessionCheckNow;
+                }
+
                 FString Command;
                 while (CommandQueue.Dequeue(Command))
                 {
