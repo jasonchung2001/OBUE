@@ -187,6 +187,60 @@ public:
                     break;
                 }
 
+                const bool bTextureQueueHasPendingRequests =
+                    TextureRequestsQueuedCount.load(std::memory_order_relaxed) > 0;
+                const bool bTrainSnapshotDeferred =
+                    TextureRequestsThisCycle > 0 || bTextureQueueHasPendingRequests;
+                const double CurrentTime = FPlatformTime::Seconds();
+
+                if (!bTrainSnapshotDeferred && CurrentTime - LastSnapshotRequestTime >= 1.0)
+                {
+                    // Reserve the snapshot handoff before the blocking request. This
+                    // keeps getState paused even if the importer finishes scenery
+                    // while the train snapshot is still being generated/transferred.
+                    if (PendingSnapshotHandoffCount)
+                    {
+                        PendingSnapshotHandoffCount->fetch_add(1, std::memory_order_acq_rel);
+                    }
+                    if (SnapshotImportInProgress)
+                    {
+                        SnapshotImportInProgress->store(true, std::memory_order_release);
+                    }
+
+                    FString TrainSnapshotResponse;
+                    if (SendRequest(
+                        "{\"type\":\"getTrainObjectSnapshot\"}\n",
+                        TrainSnapshotResponse,
+                        120.0))
+                    {
+                        const int32 TrainSnapshotCharacters = TrainSnapshotResponse.Len();
+                        FTCHARToUTF8 TrainSnapshotUtf8(*TrainSnapshotResponse);
+                        UE_LOG(LogTemp, Display, TEXT("[OpenBVE IPC SNAPSHOT RX] TRAIN | UTF8Bytes=%d | Hash=%08X"), TrainSnapshotUtf8.Length(), CalculateOpenBVEIpcHash(TrainSnapshotResponse));
+                        TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
+                            MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
+                        TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
+                        UE_LOG(LogTemp, Display,
+                            TEXT("[OpenBVE IPC] Train-object snapshot received (%d characters)."),
+                            TrainSnapshotCharacters);
+                        LastSnapshotRequestTime = FPlatformTime::Seconds();
+                    }
+                    else
+                    {
+                        if (PendingSnapshotHandoffCount)
+                        {
+                            PendingSnapshotHandoffCount->fetch_sub(1, std::memory_order_acq_rel);
+                        }
+                        if (!bStopRequested)
+                        {
+                            UE_LOG(LogTemp, Warning,
+                                TEXT("[OpenBVE IPC] Train snapshot request failed; reconnecting."));
+                            bReconnectRequested = true;
+                        }
+                        break;
+                    }
+                }
+
+
                 const bool bStatePollingPaused = SnapshotImportInProgress &&
                     SnapshotImportInProgress->load(std::memory_order_acquire);
                 double StateRequestMs = 0.0;
@@ -212,51 +266,6 @@ public:
                     ResponseQueue.Enqueue(StateResponse);
                     StateRequestMs =
                         (FPlatformTime::Seconds() - StateRequestStartSeconds) * 1000.0;
-                }
-
-                const bool bTextureQueueHasPendingRequests =
-                    TextureRequestsQueuedCount.load(std::memory_order_relaxed) > 0;
-                const bool bTrainSnapshotDeferred =
-                    TextureRequestsThisCycle > 0 || bTextureQueueHasPendingRequests;
-                const double CurrentTime = FPlatformTime::Seconds();
-
-                if (!bTrainSnapshotDeferred && CurrentTime - LastSnapshotRequestTime >= 1.0)
-                {
-                    FString TrainSnapshotResponse;
-                    if (SendRequest(
-                        "{\"type\":\"getTrainObjectSnapshot\"}\n",
-                        TrainSnapshotResponse,
-                        120.0))
-                    {
-                        const int32 TrainSnapshotCharacters = TrainSnapshotResponse.Len();
-                        FTCHARToUTF8 TrainSnapshotUtf8(*TrainSnapshotResponse);
-                        UE_LOG(LogTemp, Display, TEXT("[OpenBVE IPC SNAPSHOT RX] TRAIN | UTF8Bytes=%d | Hash=%08X"), TrainSnapshotUtf8.Length(), CalculateOpenBVEIpcHash(TrainSnapshotResponse));
-                        TSharedPtr<FString, ESPMode::ThreadSafe> TrainSnapshotData =
-                            MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(TrainSnapshotResponse));
-                        if (PendingSnapshotHandoffCount)
-                        {
-                            PendingSnapshotHandoffCount->fetch_add(1, std::memory_order_acq_rel);
-                        }
-                        TrainObjectSnapshotQueue.Enqueue(TrainSnapshotData);
-                        if (SnapshotImportInProgress)
-                        {
-                            SnapshotImportInProgress->store(true, std::memory_order_release);
-                        }
-                        UE_LOG(LogTemp, Display,
-                            TEXT("[OpenBVE IPC] Train-object snapshot received (%d characters)."),
-                            TrainSnapshotCharacters);
-                        LastSnapshotRequestTime = FPlatformTime::Seconds();
-                    }
-                    else
-                    {
-                        if (!bStopRequested)
-                        {
-                            UE_LOG(LogTemp, Warning,
-                                TEXT("[OpenBVE IPC] Train snapshot request failed; reconnecting."));
-                            bReconnectRequested = true;
-                        }
-                        break;
-                    }
                 }
 
                 const double TelemetryTime = FPlatformTime::Seconds();
