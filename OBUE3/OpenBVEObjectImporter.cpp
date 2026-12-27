@@ -2667,6 +2667,13 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             return;
         }
 
+        if (bIncludePixels)
+        {
+            TextureRequestsRequirePixels.Add(TextureId);
+        }
+        const bool bRequestPixels =
+            bIncludePixels || TextureRequestsRequirePixels.Contains(TextureId);
+
         const double NowSeconds = FPlatformTime::Seconds();
         if (const double* LastSent = TextureRequestLastSentSeconds.Find(TextureId))
         {
@@ -2700,7 +2707,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         ++Attempts;
         TextureRequestLastSentSeconds.Add(TextureId, NowSeconds);
-        IpcActor->RequestTexture(TextureId, bIncludePixels);
+        IpcActor->RequestTexture(TextureId, bRequestPixels);
 
         UE_LOG(
             LogTemp,
@@ -2708,7 +2715,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             TEXT("[OpenBVE Textures] Request attempt %d/%d | IncludePixels=%d | %s"),
             Attempts,
             MaxTextureRequestAttempts,
-            bIncludePixels ? 1 : 0,
+            bRequestPixels ? 1 : 0,
             *TextureId);
     }
 
