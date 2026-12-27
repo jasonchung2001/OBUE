@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Containers/Queue.h"
+#include "HAL/ThreadSafeCounter.h"
 #include "OpenBVEObjectImporter.generated.h"
 
 class AOpenBVEIpcActor;
@@ -63,6 +64,15 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
     TObjectPtr<UMaterialInterface> MaskedDitherMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> UnlitMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> TranslucentUnlitMaterialTemplate = nullptr;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
+    TObjectPtr<UMaterialInterface> MaskedUnlitMaterialTemplate = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "OpenBVE|Materials")
     FName TextureParameterName = TEXT("OpenBVETexture");
@@ -129,6 +139,11 @@ private:
         int32 SemiTransparentPixelCount = 0;
         int32 OpaquePixelCount = 0;
         double DecodeMs = 0.0;
+        double FileReadMs = 0.0;
+        double ImageDecodeMs = 0.0;
+        double Base64DecodeMs = 0.0;
+        double AlphaScanMs = 0.0;
+        int64 SourceFileBytes = 0;
         bool bNeedsFallback = false;
         bool bDecodeFailed = false;
     };
@@ -192,6 +207,7 @@ private:
     FVector ConvertOpenBVENormal(const FVector& Value) const;
     TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingTextureMaterials;
     TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingNightTextureMaterials;
+    TMap<FString, TArray<UMaterialInstanceDynamic*>> PendingNightTextureFallbackMaterials;
 
     void ApplyTextureToPendingMaterials(
         const FString& TextureId,
