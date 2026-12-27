@@ -97,6 +97,8 @@ private:
     // Snapshot JSON is deserialized on a worker thread. Only the game-thread
     // completion callback updates the parsed-root caches below.
     bool bSnapshotJsonParseInProgress = false;
+    uint64 ImporterSessionGeneration = 0;
+    int64 LastObservedIpcSessionGeneration = INDEX_NONE;
     bool bPendingJsonParseIsTrain = false;
     int32 PendingJsonParseRevision = INDEX_NONE;
     int32 CachedSnapshotJsonLength = 0;
