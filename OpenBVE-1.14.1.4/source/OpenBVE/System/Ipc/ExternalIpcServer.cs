@@ -161,6 +161,26 @@ namespace OpenBve
 
 		private static int NextMeshId = 0;
 
+		// Train instance IDs are assigned from their structural location in the
+		// consist, not their current position in the exported active-object list.
+		private static readonly object TrainInstanceIdLock = new object();
+		private static readonly Dictionary<string, int> TrainInstanceIds = new Dictionary<string, int>();
+		private static int NextTrainInstanceId = 1;
+
+		private static int GetTrainInstanceId(int carIndex, CarSectionType sectionType, int groupIndex, int elementIndex)
+		{
+			string key = carIndex + ":" + (int)sectionType + ":" + groupIndex + ":" + elementIndex;
+			lock (TrainInstanceIdLock)
+			{
+				if (!TrainInstanceIds.TryGetValue(key, out int instanceId))
+				{
+					instanceId = NextTrainInstanceId++;
+					TrainInstanceIds.Add(key, instanceId);
+				}
+				return instanceId;
+			}
+		}
+
 		private class TextureExportData
 		{
 			public Texture SourceTexture
@@ -1086,9 +1106,10 @@ namespace OpenBve
 			if (request.Type == "getTrainObjectSnapshot")
 			{
 				HashSet<ObjectState> interiorObjects;
+				Dictionary<ObjectState, int> stableInstanceIds;
 
 				List<ObjectState> objects =
-					GetActiveTrainObjects(out interiorObjects);
+					GetActiveTrainObjects(out interiorObjects, out stableInstanceIds);
 
 				int interiorCount = 0;
 
@@ -1111,7 +1132,7 @@ namespace OpenBve
 					Environment.NewLine);
 
 				StaticObjectSnapshot snapshot =
-					BuildObjectSnapshot(objects, false, interiorObjects);
+					BuildObjectSnapshot(objects, false, interiorObjects, stableInstanceIds);
 
 				int exportedInteriorCount = snapshot.Instances.Count(
 					instance => instance.IsInterior);
@@ -1667,10 +1688,12 @@ namespace OpenBve
 		}
 
 		private static List<ObjectState> GetActiveTrainObjects(
-	out HashSet<ObjectState> interiorObjects)
+			out HashSet<ObjectState> interiorObjects,
+			out Dictionary<ObjectState, int> stableInstanceIds)
 		{
 			var result = new List<ObjectState>();
 			interiorObjects = new HashSet<ObjectState>();
+			stableInstanceIds = new Dictionary<ObjectState, int>();
 
 			var train = TrainManagerBase.PlayerTrain;
 
@@ -1693,8 +1716,10 @@ namespace OpenBve
 					result,
 					interiorObjects,
 					car,
+					carIndex,
 					CarSectionType.Exterior,
-					false);
+					false,
+					stableInstanceIds);
 
 				int objectsBeforeInterior = result.Count;
 
@@ -1702,8 +1727,10 @@ namespace OpenBve
 					result,
 					interiorObjects,
 					car,
+					carIndex,
 					CarSectionType.Interior,
-					true);
+					true,
+					stableInstanceIds);
 
 				// Diagnose the driver's interior section once per application run.
 				if (!hasLoggedPanelDiagnostics &&
@@ -1807,8 +1834,10 @@ namespace OpenBve
 			List<ObjectState> result,
 			HashSet<ObjectState> interiorObjects,
 			CarBase car,
+			int carIndex,
 			CarSectionType sectionType,
-			bool isInterior)
+			bool isInterior,
+			Dictionary<ObjectState, int> stableInstanceIds)
 		{
 			if (!car.CarSections.TryGetValue(
 				sectionType,
@@ -1825,7 +1854,11 @@ namespace OpenBve
 				result,
 				interiorObjects,
 				section.Groups[0],
-				isInterior);
+				isInterior,
+				carIndex,
+				sectionType,
+				0,
+				stableInstanceIds);
 
 			// Only the currently selected additional group is active.
 			int additionalGroup = section.CurrentAdditionalGroup + 1;
@@ -1838,7 +1871,11 @@ namespace OpenBve
 					result,
 					interiorObjects,
 					section.Groups[additionalGroup],
-					isInterior);
+					isInterior,
+					carIndex,
+					sectionType,
+					additionalGroup,
+					stableInstanceIds);
 			}
 		}
 
@@ -1846,15 +1883,20 @@ namespace OpenBve
 			List<ObjectState> result,
 			HashSet<ObjectState> interiorObjects,
 			ElementsGroup group,
-			bool isInterior)
+			bool isInterior,
+			int carIndex,
+			CarSectionType sectionType,
+			int groupIndex,
+			Dictionary<ObjectState, int> stableInstanceIds)
 		{
 			if (group == null || group.Elements == null)
 			{
 				return;
 			}
 
-			foreach (var element in group.Elements)
+			for (int elementIndex = 0; elementIndex < group.Elements.Length; elementIndex++)
 			{
+				var element = group.Elements[elementIndex];
 				if (element == null || element.CurrentState < 0)
 				{
 					continue;
@@ -1867,6 +1909,8 @@ namespace OpenBve
 					state.Prototype.Mesh != null)
 				{
 					result.Add(state);
+					stableInstanceIds[state] = GetTrainInstanceId(
+						carIndex, sectionType, groupIndex, elementIndex);
 
 					if (isInterior)
 					{
@@ -1876,9 +1920,10 @@ namespace OpenBve
 			}
 		}
 		private static StaticObjectSnapshot BuildObjectSnapshot(
-	IEnumerable<ObjectState> states,
-	bool onlyVisible,
-	HashSet<ObjectState> interiorObjects = null)
+		IEnumerable<ObjectState> states,
+		bool onlyVisible,
+		HashSet<ObjectState> interiorObjects = null,
+		Dictionary<ObjectState, int> stableInstanceIds = null)
 		{
 			var result = new StaticObjectSnapshot
            {
@@ -1904,6 +1949,11 @@ namespace OpenBve
 			foreach (ObjectState state in states)
 			{
 				int currentInstanceId = instanceId++;
+				if (state != null && stableInstanceIds != null &&
+					stableInstanceIds.TryGetValue(state, out int stableInstanceId))
+				{
+					currentInstanceId = stableInstanceId;
+				}
 
 				if (state == null)
 				{
