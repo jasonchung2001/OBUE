@@ -15,6 +15,9 @@ namespace OpenBVESimulationHost.Protocol
         [DataMember(Name = "message")]
         public string Message { get; set; }
 
+        [DataMember(Name = "sessionGeneration")]
+        public long SessionGeneration { get; set; }
+
         [DataMember(Name = "state")]
         public SimulationState State { get; set; }
 
