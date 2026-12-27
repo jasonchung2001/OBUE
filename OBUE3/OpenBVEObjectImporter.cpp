@@ -1154,6 +1154,66 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         }
     }
 
+    // Log material texture IDs during snapshot preparation, rather than during
+    // component creation. Existing train components skip material creation on
+    // later snapshots, but their source material definitions are still available here.
+    if (bTrainSnapshot)
+    {
+        for (int32 MeshId : SnapshotMeshIds)
+        {
+            const TSharedPtr<FJsonObject>* Mesh = MeshesById.Find(MeshId);
+            if (!Mesh || !Mesh->IsValid())
+            {
+                continue;
+            }
+
+            const TArray<TSharedPtr<FJsonValue>>* Materials =
+                GetArrayField(*Mesh, TEXT("materials"));
+
+            if (!Materials)
+            {
+                continue;
+            }
+
+            for (int32 MaterialIndex = 0;
+                MaterialIndex < Materials->Num();
+                ++MaterialIndex)
+            {
+                const TSharedPtr<FJsonValue>& MaterialValue = (*Materials)[MaterialIndex];
+                if (!MaterialValue.IsValid() ||
+                    MaterialValue->Type != EJson::Object)
+                {
+                    continue;
+                }
+
+                const TSharedPtr<FJsonObject> MaterialObject =
+                    MaterialValue->AsObject();
+
+                FString DaytimeTextureId;
+                FString NighttimeTextureId;
+
+                MaterialObject->TryGetStringField(
+                    TEXT("daytimeTextureId"),
+                    DaytimeTextureId);
+
+                MaterialObject->TryGetStringField(
+                    TEXT("nighttimeTextureId"),
+                    NighttimeTextureId);
+
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("[OpenBVE Train Material Textures] Mesh %d | Material %d | Day='%s' | Night='%s' | MissingNight=%s | DayTextureLoaded=%s"),
+                    MeshId,
+                    MaterialIndex,
+                    *DaytimeTextureId,
+                    *NighttimeTextureId,
+                    NighttimeTextureId.IsEmpty() ? TEXT("true") : TEXT("false"),
+                    CreatedTextures.Contains(DaytimeTextureId) ? TEXT("true") : TEXT("false"));
+            }
+        }
+    }
+
     if (IsValid(IpcActor))
     {
         // Request current-snapshot textures first so their materials can be
@@ -1804,20 +1864,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                 MaterialObject->TryGetStringField(
                     TEXT("nighttimeTextureId"),
                     NighttimeTextureId);
-
-                if (bTrainSnapshot)
-                {
-                    UE_LOG(
-                        LogTemp,
-                        Warning,
-                        TEXT("[OpenBVE Train Material Textures] Mesh %d | Material %d | Day='%s' | Night='%s' | MissingNight=%s | DayTextureLoaded=%s"),
-                        static_cast<int32>(MeshIdNumber),
-                        MaterialIndex,
-                        *DaytimeTextureId,
-                        *NighttimeTextureId,
-                        NighttimeTextureId.IsEmpty() ? TEXT("true") : TEXT("false"),
-                        CreatedTextures.Contains(DaytimeTextureId) ? TEXT("true") : TEXT("false"));
-                }
 
                 const bool bIsAdditive =
                     static_cast<int32>(BlendModeValue) == 1;
