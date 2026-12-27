@@ -120,7 +120,7 @@ public:
                     FTCHARToUTF8 Converted(*TextureRequest);
                     FString TextureResponse;
 
-                    if (SendRequest(Converted.Get(), TextureResponse, 45.0))
+                    if (SendRequest(Converted.Get(), TextureResponse, 25.0))
                     {
                         TextureResponseQueue.Enqueue(TextureResponse);
                         ++TextureRequestsThisCycle;
@@ -133,10 +133,11 @@ public:
                         if (!bStopRequested)
                         {
                             UE_LOG(LogTemp, Error,
-                                TEXT("[OpenBVE IPC] Texture request failed; preserving and retrying after reconnect: %s"),
+                                TEXT("[OpenBVE IPC] Texture request timed out or failed: %s. Importer retry tracking will requeue it."),
                                 *TextureRequest);
-                            TextureRequestQueue.Enqueue(TextureRequest);
-                            TextureRequestsQueuedCount.fetch_add(1, std::memory_order_relaxed);
+                            // The importer owns per-texture retry limits and will
+                            // enqueue this ID again. Do not duplicate its in-flight
+                            // request here; retain all other queued requests.
                             bReconnectRequested = true;
                         }
                         break;
