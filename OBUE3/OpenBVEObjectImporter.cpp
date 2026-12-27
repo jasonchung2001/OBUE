@@ -1742,9 +1742,47 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     // Additive materials retain their dedicated blend-mode template.
                     ParentMaterial = AdditiveMaterialTemplate.Get();
                 }
+                else if (bTrainSnapshot &&
+                    !DaytimeTextureId.IsEmpty() &&
+                    !NighttimeTextureId.IsEmpty() &&
+                    DaytimeTextureId == NighttimeTextureId)
+                {
+                    // When day and night use the same texture, retain the
+                    // original unlit appearance. Different day/night textures
+                    // use the lit branch below so received shadows affect the blend.
+                    if (bHasMaterialAlpha &&
+                        IsValid(TranslucentUnlitMaterialTemplate))
+                    {
+                        ParentMaterial = TranslucentUnlitMaterialTemplate.Get();
+                    }
+                    else if (bUseTextureAlpha &&
+                        IsValid(MaskedUnlitMaterialTemplate))
+                    {
+                        ParentMaterial = MaskedUnlitMaterialTemplate.Get();
+                    }
+                    else if (IsValid(UnlitMaterialTemplate))
+                    {
+                        ParentMaterial = UnlitMaterialTemplate.Get();
+                    }
+                    else if (bUseTextureAlpha &&
+                        IsValid(MaskedDitherMaterialTemplate))
+                    {
+                        ParentMaterial = MaskedDitherMaterialTemplate.Get();
+                    }
+                    else if ((bHasMaterialAlpha || bUseTextureAlpha) &&
+                        IsValid(TranslucentMaterialTemplate))
+                    {
+                        ParentMaterial = TranslucentMaterialTemplate.Get();
+                    }
+                    else if (IsValid(TexturedMaterialTemplate))
+                    {
+                        ParentMaterial = TexturedMaterialTemplate.Get();
+                    }
+                }
                 else if (bTrainSnapshot)
                 {
-                    // Train faces without a nighttime texture remain lit and
+                    // Train faces with different day/night textures, and faces
+                    // without a nighttime texture, remain lit and receive shadows.
                     // can receive scene lighting and shadows, even if emissive
                     // metadata is present on the OpenBVE material.
                     if (bUseTextureAlpha &&
