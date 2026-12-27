@@ -224,6 +224,8 @@ AOpenBVEObjectImporter::AOpenBVEObjectImporter()
 {
     PrimaryActorTick.bCanEverTick = true;
     CompletedTextureDecodeQueue = MakeShared<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe>();
+    CompletedTextureResultsPending =
+        MakeShared<FThreadSafeCounter, ESPMode::ThreadSafe>();
 
     USceneComponent* SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
     SetRootComponent(SceneRoot);
@@ -329,7 +331,10 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
             }
 
             --ActiveTextureDecodeJobs;
-            CompletedTextureResultsPending.Decrement();
+            if (CompletedTextureResultsPending.IsValid())
+            {
+                CompletedTextureResultsPending->Decrement();
+            }
             const FString& TextureId = Completed->Key;
             FOpenBVETexturePixels& Prepared = Completed->Value;
             PendingTextureDecodeIds.Remove(TextureId);
@@ -455,7 +460,9 @@ void AOpenBVEObjectImporter::Tick(float DeltaTime)
             Display,
             TEXT("[OpenBVE PERF] TEXTURE PIPELINE | Decode active: %d | Decoded results waiting: %d | Pending decode IDs: %d | Decode completed total: %lld (+%d) | Decode avg/max: %.2f/%.2f ms | Unreal textures created: %lld (+%d, %.1f/s) | Upload data: %.2f MiB/s | Create avg/max: %.2f/%.2f ms | Snapshot missing decode: %d | Snapshot decoded awaiting create: %d"),
             ActiveTextureDecodeJobs,
-            CompletedTextureResultsPending.GetValue(),
+            CompletedTextureResultsPending.IsValid()
+                ? CompletedTextureResultsPending->GetValue()
+                : 0,
             PendingTextureDecodeIds.Num(),
             TextureDecodeCompletionsTotal,
             TextureDecodeCompletionsSinceTelemetry,
@@ -2498,6 +2505,8 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         TSharedPtr<FOpenBVETextureDecodeQueue, ESPMode::ThreadSafe> ResultQueue =
             CompletedTextureDecodeQueue;
+        TSharedPtr<FThreadSafeCounter, ESPMode::ThreadSafe> CompletedResultsCounter =
+            CompletedTextureResultsPending;
 
         ++ActiveTextureDecodeJobs;
 
@@ -2509,7 +2518,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
              TextureMetadata = MoveTemp(TextureMetadata),
              ImageWrapperModule,
              ResultQueue,
-             this]() mutable
+             CompletedResultsCounter]() mutable
             {
                 const double DecodeStartSeconds = FPlatformTime::Seconds();
                 FOpenBVETexturePixels Prepared = MoveTemp(TextureMetadata);
@@ -2590,7 +2599,7 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
                     MakeShared<FOpenBVETextureDecodeResult, ESPMode::ThreadSafe>(
                         TextureId,
                         MoveTemp(Prepared));
-                CompletedTextureResultsPending.Increment();
+                CompletedResultsCounter->Increment();
                 ResultQueue->Enqueue(Result);
             });
 
