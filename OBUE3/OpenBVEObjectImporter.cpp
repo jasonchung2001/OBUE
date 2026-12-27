@@ -2644,12 +2644,17 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
 
         const double TextureCreateStartSeconds = FPlatformTime::Seconds();
 
-        // Create a transient Unreal texture.
+        // Measure allocation, CPU pixel preparation, RHI resource submission,
+        // and pending material binding separately. The caller's total includes
+        // all four stages, so this breakdown identifies the source of long frames.
+        const double TextureAllocateStartSeconds = FPlatformTime::Seconds();
         UTexture2D* NewTexture = UTexture2D::CreateTransient(
             Pixels.Width,
             Pixels.Height,
             PF_R8G8B8A8
         );
+        const double TextureAllocateMs =
+            (FPlatformTime::Seconds() - TextureAllocateStartSeconds) * 1000.0;
 
         if (!NewTexture)
         {
@@ -2663,11 +2668,11 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             return nullptr;
         }
 
+        const double TexturePixelSetupStartSeconds = FPlatformTime::Seconds();
         NewTexture->SRGB = true;
         NewTexture->MipGenSettings = TMGS_NoMipmaps;
         NewTexture->NeverStream = true;
 
-        // Copy the RGBA pixel data into the texture's first mip level.
         FTexturePlatformData* PlatformData = NewTexture->GetPlatformData();
 
         if (!PlatformData || PlatformData->Mips.Num() == 0)
@@ -2683,7 +2688,6 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
         }
 
         FTexture2DMipMap& Mip = PlatformData->Mips[0];
-
         void* TextureMemory = Mip.BulkData.Lock(LOCK_READ_WRITE);
 
         if (!TextureMemory)
@@ -2705,17 +2709,31 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             Pixels.RGBA.GetData(),
             static_cast<SIZE_T>(ExpectedBytes)
         );
-
         Mip.BulkData.Unlock();
 
-        const double TextureCpuSetupMs =
-            (FPlatformTime::Seconds() - TextureCreateStartSeconds) * 1000.0;
+        const double TexturePixelSetupMs =
+            (FPlatformTime::Seconds() - TexturePixelSetupStartSeconds) * 1000.0;
 
-        // Submit the pixel data for GPU upload.
         const double TextureUpdateStartSeconds = FPlatformTime::Seconds();
         NewTexture->UpdateResource();
         const double TextureUpdateSubmitMs =
             (FPlatformTime::Seconds() - TextureUpdateStartSeconds) * 1000.0;
+
+        CreatedTextures.Add(TextureId, NewTexture);
+
+        const TArray<UMaterialInstanceDynamic*>* DayMaterials =
+            PendingTextureMaterials.Find(TextureId);
+        const TArray<UMaterialInstanceDynamic*>* NightMaterials =
+            PendingNightTextureMaterials.Find(TextureId);
+        const int32 DayMaterialCount = DayMaterials ? DayMaterials->Num() : 0;
+        const int32 NightMaterialCount = NightMaterials ? NightMaterials->Num() : 0;
+
+        const double MaterialBindingStartSeconds = FPlatformTime::Seconds();
+        ApplyTextureToPendingMaterials(TextureId, NewTexture);
+        ApplyNightTextureToPendingMaterials(TextureId, NewTexture);
+        const double MaterialBindingMs =
+            (FPlatformTime::Seconds() - MaterialBindingStartSeconds) * 1000.0;
+
         const double TextureCreateTotalMs =
             (FPlatformTime::Seconds() - TextureCreateStartSeconds) * 1000.0;
 
@@ -2724,20 +2742,19 @@ void AOpenBVEObjectImporter::ImportSnapshotFromJson(
             UE_LOG(
                 LogTemp,
                 Display,
-                TEXT("[OpenBVE PERF] TEXTURE_CREATE | %s | %dx%d | %.2f MiB | CPU setup: %.2f ms | UpdateResource submit: %.2f ms | Total: %.2f ms"),
+                TEXT("[OpenBVE PERF] TEXTURE_CREATE_DETAIL | %s | %dx%d | %.2f MiB | Allocate: %.2f ms | Pixel setup/copy: %.2f ms | UpdateResource: %.2f ms | Material binding: %.2f ms (%d day, %d night) | Total: %.2f ms"),
                 *TextureId,
                 Pixels.Width,
                 Pixels.Height,
                 static_cast<double>(ExpectedBytes) / (1024.0 * 1024.0),
-                TextureCpuSetupMs,
+                TextureAllocateMs,
+                TexturePixelSetupMs,
                 TextureUpdateSubmitMs,
+                MaterialBindingMs,
+                DayMaterialCount,
+                NightMaterialCount,
                 TextureCreateTotalMs);
         }
-
-        CreatedTextures.Add(TextureId, NewTexture);
-
-        ApplyTextureToPendingMaterials(TextureId, NewTexture);
-        ApplyNightTextureToPendingMaterials(TextureId, NewTexture);
 
         UE_LOG(
             LogTemp,
