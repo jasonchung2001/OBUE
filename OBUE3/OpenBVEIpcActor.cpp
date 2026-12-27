@@ -36,6 +36,11 @@ class FOpenBVEIpcWorker : public FRunnable
 {
 public:
 
+    explicit FOpenBVEIpcWorker(std::atomic<bool>* InSnapshotImportInProgress)
+        : SnapshotImportInProgress(InSnapshotImportInProgress)
+    {
+    }
+
     virtual uint32 Run() override
     {
 #if PLATFORM_WINDOWS
@@ -72,6 +77,10 @@ public:
                     TSharedPtr<FString, ESPMode::ThreadSafe> StaticSnapshotData =
                         MakeShared<FString, ESPMode::ThreadSafe>(MoveTemp(StaticSnapshotResponse));
                     StaticObjectSnapshotQueue.Enqueue(StaticSnapshotData);
+                    if (SnapshotImportInProgress)
+                    {
+                        SnapshotImportInProgress->store(true, std::memory_order_release);
+                    }
                     bStaticSnapshotReceived = true;
                     UE_LOG(LogTemp, Display,
                         TEXT("[OpenBVE IPC PERF] Static snapshot transfer: %.1f ms | %d characters"),
@@ -171,22 +180,32 @@ public:
                     break;
                 }
 
-                const double StateRequestStartSeconds = FPlatformTime::Seconds();
-                FString StateResponse;
-                if (!SendRequest("{\"type\":\"getState\"}\n", StateResponse, 15.0))
-                {
-                    if (!bStopRequested)
-                    {
-                        UE_LOG(LogTemp, Error,
-                            TEXT("[OpenBVE IPC] State request failed; reconnecting."));
-                        bReconnectRequested = true;
-                    }
-                    break;
-                }
+                const bool bStatePollingPaused = SnapshotImportInProgress &&
+                    SnapshotImportInProgress->load(std::memory_order_acquire);
+                double StateRequestMs = 0.0;
 
-                ResponseQueue.Enqueue(StateResponse);
-                const double StateRequestMs =
-                    (FPlatformTime::Seconds() - StateRequestStartSeconds) * 1000.0;
+                // Do not even write getState to the pipe while a scenery/train
+                // snapshot is being imported. The importer will resume polling
+                // after all active and pending snapshots have completed.
+                if (!bStatePollingPaused)
+                {
+                    const double StateRequestStartSeconds = FPlatformTime::Seconds();
+                    FString StateResponse;
+                    if (!SendRequest("{\"type\":\"getState\"}\n", StateResponse, 15.0))
+                    {
+                        if (!bStopRequested)
+                        {
+                            UE_LOG(LogTemp, Error,
+                                TEXT("[OpenBVE IPC] State request failed; reconnecting."));
+                            bReconnectRequested = true;
+                        }
+                        break;
+                    }
+
+                    ResponseQueue.Enqueue(StateResponse);
+                    StateRequestMs =
+                        (FPlatformTime::Seconds() - StateRequestStartSeconds) * 1000.0;
+                }
 
                 const bool bTextureQueueHasPendingRequests =
                     TextureRequestsQueuedCount.load(std::memory_order_relaxed) > 0;
@@ -231,7 +250,7 @@ public:
                     const int32 QueuedTextureRequests =
                         TextureRequestsQueuedCount.load(std::memory_order_relaxed);
                     UE_LOG(LogTemp, Display,
-                        TEXT("[OpenBVE IPC PERF] Texture queue: %d | Responses pending: %d | Queued total: %lld | Sent total: %lld | Responses total: %lld | Failed total: %lld | Response characters total: %lld | Last batch: %d requests / %.1f ms / %lld characters | State request: %.1f ms | Train snapshot deferred: %d"),
+                        TEXT("[OpenBVE IPC PERF] Texture queue: %d | Responses pending: %d | Queued total: %lld | Sent total: %lld | Responses total: %lld | Failed total: %lld | Response characters total: %lld | Last batch: %d requests / %.1f ms / %lld characters | State request: %.1f ms | State polling paused: %d | Train snapshot deferred: %d"),
                         QueuedTextureRequests,
                         TextureResponsesPendingCount.load(std::memory_order_relaxed),
                         TotalTextureRequestsQueued.load(std::memory_order_relaxed),
@@ -243,6 +262,7 @@ public:
                         TextureBatchMs,
                         TextureResponseCharactersThisCycle,
                         StateRequestMs,
+                        bStatePollingPaused ? 1 : 0,
                         bTrainSnapshotDeferred ? 1 : 0);
                     LastTextureTelemetryTime = TelemetryTime;
                 }
@@ -396,6 +416,8 @@ private:
 #endif
 
     FThreadSafeBool bStopRequested = false;
+
+    std::atomic<bool>* SnapshotImportInProgress = nullptr;
 
     TQueue<FString, EQueueMode::Mpsc> CommandQueue;
 
@@ -742,7 +764,7 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
 
     if (SnapshotHandoffs > 0)
     {
-        bSnapshotImportInProgress = true;
+        SetSnapshotImportInProgress(true);
     }
 
     const double SnapshotHandoffMs =
@@ -774,7 +796,7 @@ void AOpenBVEIpcActor::Tick(float DeltaTime)
 
     if (!LatestStateResponse.IsEmpty())
     {
-        if (!bSnapshotImportInProgress)
+        if (!bSnapshotImportInProgress.load(std::memory_order_acquire))
         {
             ParseStateResponse(LatestStateResponse);
 
@@ -900,7 +922,7 @@ void AOpenBVEIpcActor::StartWorker()
         return;
     }
 
-    Worker = new FOpenBVEIpcWorker();
+    Worker = new FOpenBVEIpcWorker(&bSnapshotImportInProgress);
 
     WorkerThread = FRunnableThread::Create(
         Worker,
