@@ -147,10 +147,7 @@ private:
     double LastTexturePipelineTelemetryTime = 0.0;
     int64 TextureDecodeCompletionsTotal = 0;
     int64 TexturesCreatedTotal = 0;
-    int64 TextureBytesCreatedTotal = 0;
-    double TextureDecodeMsTotal = 0.0;
     double TextureDecodeMsMax = 0.0;
-    double TextureCreateMsTotal = 0.0;
     double TextureCreateMsMax = 0.0;
     int32 TextureDecodeCompletionsSinceTelemetry = 0;
     int32 TexturesCreatedSinceTelemetry = 0;
